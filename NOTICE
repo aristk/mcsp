@@ -1,0 +1,24 @@
+MCSP
+Copyright 2026 Arist Kojevnikov
+
+The paper in dense/dense-mcsp.tex and dense/dense-mcsp.pdf, including
+the author's figures, is licensed under Creative Commons Attribution
+4.0 International (CC BY 4.0). See LICENSES/CC-BY-4.0.txt.
+https://creativecommons.org/licenses/by/4.0/
+
+The Lean code, Python checks, project configuration and accompanying
+documentation are licensed under the Apache License, Version 2.0.
+See LICENSE.
+
+The Lean files dense/lean/DenseMcsp/Bank.lean and
+dense/lean/DenseMcsp/WideMask.lean contain adaptations of parts of
+Research/Circuits/MultiLookup.lean and Research/Circuits/LookupBank.lean
+from the following work, version 1.0.0.
+
+Randomized Circuit Lower Bounds for Dense MCSP
+Copyright 2026 James W. E. Kavanagh
+
+Kavanagh's original Lean code, verification scripts and project
+configuration are licensed under the Apache License, Version 2.0.
+
+https://github.com/jwekavanagh/randomized-mcsp-circuit-lower-bounds/tree/dcf6f821932d84d6161cbb7a97b8e859e6576989

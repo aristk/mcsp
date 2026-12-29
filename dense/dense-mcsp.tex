@@ -1,0 +1,2008 @@
+% Build with tectonic dense-mcsp.tex or run pdflatex dense-mcsp.tex until references settle.
+% Copyright (c) 2026 Arist Kojevnikov. Text and original figures licensed under
+% Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
+\documentclass[11pt,a4paper]{article}
+\newcommand{\DoNotLoadEpstopdf}{} % All figures are drawn directly in TikZ.
+\usepackage[margin=26mm,top=25mm,bottom=26mm,footskip=12mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[expansion=false]{microtype}
+\usepackage{amsmath,amssymb,amsthm,booktabs,xcolor,tikz,enumitem,needspace}
+\usetikzlibrary{arrows.meta}
+\definecolor{ink}{HTML}{18334A}
+\definecolor{accent}{HTML}{006964}
+\definecolor{muted}{HTML}{516877}
+\definecolor{rulegray}{HTML}{ACC2CB}
+\newcommand{\paperauthor}{Arist Kojevnikov}
+\newcommand{\paperdate}{29 December 2026}
+\newcommand*{\paperdoi}{10.5281/zenodo.25768906}
+\definecolor{link}{RGB}{24,56,123}
+\usepackage[unicode,colorlinks,allcolors=link,
+  pdftitle={Affine Decision Trees, Pseudorandomness and Randomized Circuit Lower Bounds for MCSP},
+  pdfauthor={\paperauthor},
+  pdfsubject={Exact affine simulation, pseudorandom generators and the Minimum Circuit Size Problem over the full binary basis},
+  pdfkeywords={circuit complexity, MCSP, affine decision trees, pseudorandom generators},
+  pdflang={en},bookmarksopen,bookmarksopenlevel=1]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newcommand{\F}{\mathbb F_2}
+\newcommand{\B}{B_2}
+\newcommand{\E}{\mathbb E}
+\newcommand{\MC}{\mathsf{MCSP}}
+\newcommand{\AND}{\textsc{and}}
+\newcommand{\XOR}{\textsc{xor}}
+\newcommand{\OR}{\textsc{or}}
+\newcommand{\xor}{\mathbin{\oplus}}
+\newcommand{\floor}[1]{\lfloor #1\rfloor}
+\newcommand{\ceil}[1]{\lceil #1\rceil}
+\newcommand{\poly}{\operatorname{poly}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\MaxG}{g_{\max}}
+\newcommand{\mcstep}[1]{\par\medskip\needspace{3\baselineskip}\noindent{\bfseries #1}\par\nobreak\noindent\ignorespaces}
+
+\newcounter{editrule}[subsection]
+\renewcommand{\theeditrule}{\thesubsection.\arabic{editrule}}
+\newcommand{\editrule}[2]{\par\medskip\needspace{4\baselineskip}\noindent
+  \refstepcounter{editrule}\label{rule:#1}%
+  {\bfseries Rule~\theeditrule.\enspace#2}\enspace\ignorespaces}
+
+\setlist{leftmargin=1.6em,topsep=4pt,itemsep=3pt,parsep=0pt}
+\setlength{\parindent}{1.2em}
+\setlength{\parskip}{1.5pt plus .6pt minus .4pt}
+\setlength{\emergencystretch}{1.4em}
+\clubpenalty=9000
+\widowpenalty=9000
+\displaywidowpenalty=9000
+\raggedbottom
+\pagestyle{plain}
+
+\title{Affine Decision Trees, Pseudorandomness and\\
+Randomized Circuit Lower Bounds for MCSP}
+\author{\paperauthor\thanks{ORCID \href{https://orcid.org/0009-0008-3261-939X}{0009-0008-3261-939X}. This preprint is licensed under \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}.}}
+\date{Version 0.1.0, \paperdate\enspace\textperiodcentered\enspace\href{https://doi.org/\paperdoi}{DOI \paperdoi}}
+
+% Keep the reading guide with Theorem 1.
+\makeatletter
+\renewcommand{\@maketitle}{%
+  \begingroup\centering
+  {\LARGE\@title\par}
+  \vspace{.9em}
+  {\large\@author\par}
+  \vspace{.45em}
+  \@date\par
+  \endgroup
+  \smallskip}
+\makeatother
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Every $g$-gate circuit on $N$ bits over the full binary basis has an exact affine decision tree whose depth exceeds $(6N+g)/9+\gamma N$ on at most a $2^{-\Omega_\gamma(N)}$ fraction of inputs, for fixed $\gamma>0$. For fixed $0<\eps\le3$, one explicit generator fools circuits with at most $(3-\eps)N$ gates and parity decision trees with at most $2^{(1-\eps/9)N}$ leaves. It saves a linear number of seed bits with exponentially small error. For circuits of size at most $(3-\eps)N$ the tree gives a $2^{N-\Omega_\eps(N)}$-time \#SAT algorithm and exponentially small correlation with suitable affine extractors.
+
+For the Minimum Circuit Size Problem on $D=2^n$ truth bits, Kavanagh proved a randomized lower bound of $2.7457D$ at threshold $\floor{0.99935D/n}$. We prove a maximum-size bound of $(3-o(1))D$ at $\floor{D/n}$ even with advantage $2^{-D/n^{25}-1}$ over guessing on every input. An exact majority of tests of size at most $(3-\eps)D$ needs $2^{\Omega_\eps(D/n)}$ votes. At per-input error at most $2^{-(\log n-9)D/n}$, expected size is at least $3D+\Omega(D\sqrt{\log n/n})$.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+How many parities of an input must we learn to determine the output of a circuit? With $(3-\eps)N$ gates on $N$ bits we can leave nearly $\eps N/9$ dimensions free on almost every input. Even on the exceptional inputs our decision tree is exact. We use the tree to construct a pseudorandom generator and to prove lower bounds for randomized circuits.
+
+The Minimum Circuit Size Problem (MCSP) involves two circuits. An \emph{inner} circuit reads an $n$-bit address and returns one entry of a truth table $X$ of length $D=2^n$. The \emph{outer} circuit gets all of $X$ and decides $\MC_s(X)$, which is one if some inner circuit of size at most $s$ computes the table. The address order is an arbitrary fixed bijection. We study $s=\Theta(D/n)$, the order of the largest circuit complexity of an $n$-bit function~\cite{FM}.
+
+Both circuits use the full binary basis $\B$. Each gate computes any of the sixteen maps $\{0,1\}^2\to\{0,1\}$ at unit cost. Circuits are acyclic, constants and fan-out are free, and negating an output wire costs one gate. A randomized test draws a deterministic outer circuit independently of $X$ from a finite distribution. Write $G$ for its size and $\MaxG$ for the largest size drawn with positive probability. Logarithms are to base two unless indicated otherwise.
+
+\begin{theorem}\label{th:main}
+Let $n\ge 2^{128}$, $w=\ceil{\log n}$ and $D=2^n$. If a randomized circuit decides $\MC_{\floor{D/n}}$ with success probability at least $1/2+2^{-D/n^{25}-1}$ on every input, then
+\begin{equation}\label{eq:main}
+             \MaxG>\left(3-\frac{11w}{n}\right)D.
+\end{equation}
+For $\MC_{\floor{0.99935D/n}}$, if the success probability on every input is at least $1/2+2^{-D/(2^{1000}n)-1}$, then $\MaxG>2.994149999D$. Both statements apply at error $1/3$.
+\end{theorem}
+
+\par\smallskip\noindent\textbf{Reading guide.}\enspace For the MCSP bound (Theorem~\ref{th:main}), read Sections~\ref{sec:transfer}--\ref{sec:law}. For the generator (Theorem~\ref{th:prg}), read Sections~\ref{sec:tree}, \ref{sec:rank} and~\ref{sec:generators}. It uses the affine tree and the rank construction directly, without the distribution on positive tables in Section~\ref{sec:law}. Section~\ref{sec:consequences} also covers counting and correlation. Only the expected-size argument in Section~\ref{sec:accurate} needs Appendix~\ref{app:biased}.
+
+\needspace{16\baselineskip}
+\subsection{Why the coefficient is three}\label{sec:why}
+
+Let $U$ be uniform on the input cube. An \emph{affine cell} is a nonempty solution set of affine equations over $\F$. At each internal node an affine decision tree asks for a bit $a\cdot X+c$ that varies on the current cell. The two children have equal uniform mass. Changing $c$ interchanges them.
+
+\begin{theorem}[Exact affine tree]\label{th:tree}
+Let $T$ be a circuit of $g$ gates on $N$ inputs, for any $N\ge1$. There is an affine decision tree computing $T$ on every input, constructible in time $\poly(N+g)$ per node. Its depth $L$ on $U$ satisfies, for every integer $h>0$,
+\begin{equation}\label{eq:tail}
+   \Pr_U[L>h]\le
+   \exp\left(-\frac{(9h-6N-g)_+^2}{18h}\right),
+   \qquad z_+=\max\{z,0\}.
+\end{equation}
+\end{theorem}
+
+The initial budget is at most $6N+g$, six units per input and one per gate. Each query spends nine units on average, so most inputs need at most about $(6N+g)/9$ queries. In one case we settle the cost of the first query after a second query. The tree keeps the original input coordinates throughout.
+
+The leaves are affine cells. If each shallow cell gets at least $(1-\alpha)$ times its uniform mass, summing over shallow leaves with answer zero gives a lower bound on the rejection probability. Summing for answer one gives an upper bound. For MCSP we need the distribution to be supported on positive inputs.
+
+\begin{theorem}[A common distribution, simplified]\label{th:law}
+Fix $0<\Delta<\sigma\le1$. For all sufficiently large $n$, let $D=2^n$, $s=\floor{\sigma D/n}$ and $Y=\{X:\MC_s(X)=1\}$. For some $c_\Delta>0$ and $\alpha=2^{-c_\Delta D/n}$ we have $U(Y)\le\alpha^2$. There is a distribution $\nu$ supported on $Y$ such that every affine cell $S$ of codimension at most $(\sigma-\Delta)D$ satisfies
+\begin{equation}\label{eq:law}
+                    \nu(S)\ \ge\ (1-\alpha)U(S).
+\end{equation}
+\end{theorem}
+
+Section~\ref{sec:law} gives the full statement, including the tradeoff between codimension and error. The same distribution works for every deterministic draw of the randomized circuit.
+
+\mcstep{A sharper codimension at the threshold $\floor{D/n}$}
+At $s=\floor{D/n}$ only a $2^{-\Omega(D\log n/n)}$ fraction of tables are positive. Section~\ref{sec:wide} gives~\eqref{eq:law} with $\alpha\le2^{-D/n^{25}}$ up to codimension $\rho_*D$, where $v=\ceil{\log w}$ and
+\begin{equation}\label{eq:wide-rho}
+                 \rho_*=1-\frac{w+v+16}{n}.
+\end{equation}
+This improvement comes from sharing gates across the outputs of a table lookup. The leading loss is sharp for coverage by positive tables. Indeed, covering every cell of codimension $h$ requires $|Y|\ge 2^h$, by considering all settings of any $h$ coordinates. The count in~\eqref{eq:rare} gives $h/D\le 1-(\log n-9)/n$.
+
+Almost every input under $U$ is negative and every input under $\nu$ is positive. For a test with an advantage on every input, the difference in rejection probabilities must come from deep leaves, up to the errors in Theorem~\ref{th:law}. By~\eqref{eq:tail} with $N=D$, some draw then needs about $9h-6D$ gates or more. Taking $h=\floor{\rho_*D}$ gives~\eqref{eq:main}.
+
+Section~\ref{sec:generators} uses fewer than $N$ random bits to meet the mass bound on shallow cells.
+
+\begin{theorem}[One generator for two classes of tests]\label{th:prg}
+Fix $0<\eps\le3$ and $0<\eta<1/9$. For all sufficiently large $N$, a single polynomial-time generator maps at most $N-(1/9-\eta)\eps N$ uniform bits to $N$ bits. It fools all $\B$ circuits of size at most $(3-\eps)N$ and all parity decision trees with at most $2^{(1-\eps/9)N}$ leaves. The error in acceptance probability relative to uniform is at most $2^{-\Omega_{\eps,\eta}(N)}$. A nonuniform variant achieves the same bounds with $O_{\eps,\eta}(N)$ gates for all outputs together.
+\end{theorem}
+
+\subsection{Why a small advantage matters}\label{sec:advantage}
+The advantage required in Theorem~\ref{th:main} is smaller than every inverse polynomial in $D$. This matters even for exact computation. For every fixed $0<\eps\le3$, an exact majority for $\MC_{\floor{D/n}}$ needs $2^{\Omega_\eps(D/n)}$ votes if each test has at most $(3-\eps)D$ gates. Corollary~\ref{cor:votes} also covers signed integer weights.
+
+To see why deterministic size alone says little about this question, consider \emph{Element Distinctness} on $m$ words of $2\log m$ bits each, where $m\ge2$ is a power of two and $N=2m\log m$. Conditional on the list-distinctness bound in the OpenAI preprint~\cite[Theorem~2.2]{OAI}, Weis~\cite[Claim~1.1 and Theorem~1.2]{Weis} proves that exact deterministic circuits require $\Omega(N(\log N)^c)$ gates for some $c>0$. Weis reports a Lean check of the formal version of the premise.
+
+Independently of that bound, a majority of $2M-1$ tests of size at most $4\log m-1$ computes this function exactly, where $M=\binom m2$. For each pair, test inequality with $2\log m$ \XOR{} gates and $2\log m-1$ \OR{} gates. Add $M-1$ constant zeros. All $M$ pairs pass if the words are distinct, and at most $M-1$ pass otherwise. Sampling one vote uniformly therefore succeeds on every input with probability at least
+\[
+             \frac{M}{2M-1}=\frac12+\frac{1}{4M-2}.
+\]
+This is inverse-polynomial advantage with $O(\log N)$ gates per draw. At the same scale of advantage, dense MCSP already requires nearly three gates per input in the largest draw.
+
+\mcstep{Expected size at small error}
+At error $1/3$, a randomized circuit can run an exact test with probability $1/3$ and return each constant answer with probability $1/3$. Its expected size is then one third of its maximum. At error at most $2^{-(\log n-9)D/n}$ on each input, Theorem~\ref{th:accurate} gives $\E G>3D+0.3243D\sqrt{\log n/n}$ for $\MC_{\floor{D/n}}$. Corollary~\ref{cor:above} extends $\E G>3D$ to thresholds up to $\floor{D/(n-\log n+2)}$.
+
+\subsection{Related work and scope of the results}
+Kavanagh~\cite[Theorem~1]{Kav} proves $\MaxG>2.7457D$ for $\MC_{\floor{0.99935D/n}}$ at advantage $2^{1-n^2}$ on every input. At the same threshold Theorem~\ref{th:main} gives $\MaxG>2.994149999D$ even at advantage $2^{-D/(2^{1000}n)-1}$.
+
+\begin{table}[htbp]
+\centering
+\renewcommand{\arraystretch}{1.16}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Per-input error at most & Quantity & Kavanagh~\cite{Kav} & This paper\\
+\midrule
+$1/3$             & $\MaxG/D$ & $2.7457$  & $2.994149999$\\
+$2^{-E}$          & $\MaxG/D$ & $2.75375$ & $3.00274145$\\
+$2^{-(E+n+12)}$   & $\E G/D$  & $2.75375$ & $3.00274145$\\
+\bottomrule
+\end{tabular}
+\caption{Strict lower bounds for $\MC_{\floor{0.99935D/n}}$ when $n\ge2^{128}$. The error exponent is $E=2601\ceil{D/4002603}+8$.}
+\label{tab:comparison}
+\end{table}
+
+In Table~\ref{tab:comparison} we use the error exponent of Kavanagh's Theorems~1 and~2. With $r=\ceil{D/4002603}$, his first error condition is $\eps 2^{2601r+8}\le1$, giving $E=2601r+8$. His expected-size bound requires another $n+12$ bits in the exponent. Theorem~\ref{th:accurate} gives $\E G>3.00274145D$ already at error $2^{-0.000649D}$, implying both entries in the last two rows since $\MaxG\ge\E G$.
+
+We follow Kavanagh in shifting the columns of the truth table and compressing its rows separately. We change the row maps and the way the circuit retrieves them. To reach $\sigma=1$ we adapt Lozhkin's selector~\cite{Loz} to share signals across all outputs of a row.
+
+\mcstep{The sparse regime}
+Thistlethwaite~\cite{Thist} treats sparse thresholds including $s=\ceil{n^{5/3}}$ with one-sided error. At this $s$, the hardness magnification theorem of Chen, Li and Yang~\cite[Theorem~4.3]{CLY} concerns two-sided error $\exp(-\Omega(n^{5/3}\log n))$ and size $2D+O(D\log n/n^{1/3})$. Our transfer needs cells of codimension $h>2D/3$ even to give a positive size bound. A distribution on positive tables that meets every such cell needs at least $2^h$ tables in its support. Yet for $s=\poly(n)$, counting gate descriptions gives $\log|\{X:\MC_s(X)=1\}|=O(s\log(n+s))=o(D)$.
+
+\mcstep{Exact simulation and counting}
+In gate units, Kavanagh's split starts at $3N+g$ and saves $5.75$ per fair query on average, which leads to coefficients near $2.75$. Our fair split allows a gate to take an affine form of the inputs as a \emph{private} operand, for the price of a source alone. This saves one gate whenever an affine source has a single remaining use. In one configuration the operand remains shared on one branch, and there a second query is needed before the step is paid for.
+
+Golovnev, Kulikov, Smal and Tamaki (GKST)~\cite[Remark~2]{GKST} gave a $2^{N-\Omega_\eps(N)}$-time \#SAT algorithm for $\B$ circuits of size $(3-\eps)N$. Replacing an \XOR{} fed by a single-use variable with a fresh variable preserves the count but can change the set of satisfying inputs. They ask how to use such simplifications for both counting and circuit lower bounds~\cite[Section~6, question~2]{GKST}. Sections~\ref{sec:splitting} and~\ref{sec:affine-count} give an extension of their framework that handles this \XOR{} rule. Folding retains the operand and saves one unit of the potential. The same splitting vectors then control both the number of leaves and the depth on a random input.
+
+\mcstep{Correlation and pseudorandomness}
+Chen and Kabanets~\cite[Lemma~10 and Theorem~5]{CK} used parity decision trees to bound correlation against $\B$ circuits of size below $2.5N$. They asked whether the coefficient could reach three~\cite[Section~5]{CK}. Theorem~\ref{th:tree} gives a bound for \emph{every} affine extractor in terms of its dimension and error. Corollary~\ref{cor:corr} gives exponentially small correlation up to $(3-\eps)N$ gates for fixed $\eps>0$, and correlation $2^{-\Omega_\eta(N^{1-\eta})}$ up to $3N-C_\eta N/\log N$ gates for fixed $0<\eta<1$. We discuss the distinct hypothesis of small bias on rectangles at the end of Section~\ref{sec:correlation}.
+
+Hoza and Lv obtained hitting sets for $\B$ circuits of size $(2.5-\eps)N$~\cite[Corollary~9]{HL}. Theorem~\ref{th:prg} answers their question about a generator for $2.49N$ gates and near-maximal parity decision trees~\cite[full version, Section~8]{HL}. Section~\ref{sec:generators} shows how known linear lossless condensers suffice for our polynomial-time generator. Our rank construction also gives a nonuniform generator with a linear number of gates for all outputs together.
+
+\Needspace{14\baselineskip}
+\medskip\noindent{\bfseries Notation used throughout}\par\nobreak
+\begin{center}\small
+\renewcommand{\arraystretch}{1.13}
+\begin{tabular}{@{}lp{.80\linewidth}@{}}
+\toprule
+Symbols & Meaning\\
+\midrule
+$N,g$ & Inputs and gates of a deterministic circuit. For the outer circuit, $N=D$.\\
+$n,D,w,v$ & Address length, table length $D=2^n$, $w=\ceil{\log n}$ and $v=\ceil{\log w}$.\\
+$s,\sigma,Y$ & Inner size threshold $s=\floor{\sigma D/n}$ and the set of positive tables $Y$.\\
+$G,\MaxG$ & Random size of the outer test and the largest size with positive probability.\\
+$U,\nu$ & Uniform distribution and a common distribution supported on $Y$.\\
+$S,h$ & An affine cell and the codimension limit for the cell inequality.\\
+$\rho,\rho_*,\alpha$ & Relative codimension limits and the relative error in~\eqref{eq:law}.\\
+$u,\theta$ & Precision parameter and $\theta=2^{-u}$. See also Section~\ref{sec:rank}.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{From affine cells to randomized circuits}\label{sec:transfer}
+\subsection{The probability of drawing a large circuit}
+We derive Theorem~\ref{th:main} from the affine tree and the two codimension bounds~\eqref{eq:lawpars} and~\eqref{eq:wide-rho}. We track the probability of drawing a large circuit even when the advantage over guessing is small.
+
+\begin{lemma}\label{lem:transfer}
+Suppose $U(Y)\le\alpha^2$ and $\nu$ is supported on $Y$ with~\eqref{eq:law} for every cell of codimension at most $h\ge1$, where $0<\alpha\le 1/16$ and $h$ is integral. Suppose a randomized test decides membership in $Y$ with success at least $1/2+\delta$ on every input. For $b<9h-6D$ set
+\[
+  \eta_b=\exp\left(-\frac{(9h-6D-b)^2}{18h}\right).
+\]
+If $\eta_b<\alpha^2$, then $\Pr[G>b]>2\delta-\alpha$.
+\end{lemma}
+\begin{proof}
+For each deterministic draw $T$ take its tree in Theorem~\ref{th:tree}. Write $\tau_T=U[L_T>h]$. Rejecting leaves at depth at most $h$ are disjoint cells of codimension at most $h$. Summing~\eqref{eq:law} gives
+\[
+  \nu(T=0)\ge (1-\alpha)\bigl(U(T=0)-\tau_T\bigr).
+\]
+Under $\nu$ the average rejection probability is at most $1/2-\delta$. Under $U$ the negative inputs alone contribute at least $(1-\alpha^2)(1/2+\delta)$. The same $\nu$ works for every draw, so
+\begin{equation}\label{eq:transfer}
+ \E_T\tau_T\ge
+ (1-\alpha^2)(1/2+\delta)-\frac{1/2-\delta}{1-\alpha}.
+\end{equation}
+By~\eqref{eq:tail}, a draw with $G\le b$ has $\tau_T\le\eta_b$. Hence
+\[
+ \Pr[G>b]\ge \E_T\tau_T-\eta_b
+ > 2\delta-2\alpha^2-\frac{\alpha}{2(1-\alpha)}>2\delta-\alpha .
+\]
+The middle step uses~\eqref{eq:transfer}, $0\le\delta\le1/2$ and $\eta_b<\alpha^2$. The last step divides by $\alpha$ and uses $2\alpha+1/(2(1-\alpha))<1$ for $\alpha\le1/16$.
+\end{proof}
+
+\begin{corollary}[Variable threshold]\label{cor:sigma}
+Let $n,w,D$ be as in Theorem~\ref{th:main}. For $40\le u\le w$ integral and $0<\sigma\le1$, use $\theta=2^{-u}$, $\rho=\sigma-(3w+5)/n-8\theta>0$ and $\alpha=2^{-D/(2^{23u+16}n)}$ from the full statement of Theorem~\ref{th:law} in Section~\ref{sec:law}. For $\MC_{\floor{\sigma D/n}}$, success at least $1/2+\alpha/2$ on every input implies
+\begin{equation}\label{eq:sigma}
+ \MaxG>\left(9\sigma-6-\frac{27w+45}{n}-73\cdot 2^{-u}\right)D .
+\end{equation}
+\end{corollary}
+\begin{proof}
+Use the distribution of Section~\ref{sec:law} on the positive tables. Put $b=(9\rho-6-\theta)D$, the right side of~\eqref{eq:sigma}. The assertion is immediate for $b<0$. Otherwise $h=\floor{\rho D}\ge1$ and $9h-6D-b\ge\theta D-9\ge\theta D/2$. Consequently
+\[
+ \eta_b\le e^{-\theta^2D/72}<\alpha^2 ,
+\]
+where the strict inequality follows from $2^{21u+16}n>144\ln 2$. Also $2^{23u+16}n\le n^{25}$ since $2^w<2n$ and $n\ge 2^{128}$, so $\alpha\le 1/16$. The lemma gives positive mass above $b$, including at $\delta=\alpha/2$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{th:main} given Theorems~\ref{th:tree} and~\ref{th:law} with the refinement~\eqref{eq:wide-rho}]
+Take $\sigma=1$ and $u=w$, so $\alpha\le 2^{-D/n^{25}}$. Corollary~\ref{cor:sigma} alone gives loss at most $(27w+118)/n<28w/n$. For the sharper bound, apply Lemma~\ref{lem:transfer} with $h=\floor{\rho_*D}$ from~\eqref{eq:wide-rho} and $b=(9\rho_*-6-1/n)D$. Since $9h-6D-b\ge D/n-9\ge D/(2n)$, we have $\eta_b\le e^{-D/(72n^2)}<\alpha^2$, using $2^{23w+16}n>144n^2\ln2$. Hence
+\[
+   \MaxG>\left(3-\frac{9w+9v+145}{n}\right)D
+           >\left(3-\frac{11w}{n}\right)D .
+\]
+Here $v\le w/16$ for $w\ge128$, by checking $w=128$ and the first integer after each power of two.
+
+For $\sigma=19987/20000$ take $u=40$. Now $\alpha=2^{-D/(2^{936}n)}$ and $(27w+45)/n+73\cdot2^{-40}<2^{-30}$, using $w\le n/2^{110}$. Thus $\MaxG>(2.99415-2^{-30})D>2.994149999D$.
+\end{proof}
+
+For any fixed $0<\sigma\le1$ and $\eps>0$, choose $u\ge40$ with $8\theta<\sigma/2$ and $73\theta<\eps/2$. For all sufficiently large $n$, Corollary~\ref{cor:sigma} gives $\MaxG>(9\sigma-6-\eps)D$ at advantage $2^{-cD/n}$ with $c=2^{-23u-16}$.
+
+\needspace{17\baselineskip}
+\subsection{Integer votes over small circuits}\label{sec:votes}
+A vote computes $[\sum_j a_j T_j(X)\ge t]$ for a finite family of deterministic $\B$ circuits $T_j$ and integers $a_j,t$. Its total absolute weight is $\|a\|_1=\sum_j|a_j|$. The top threshold gate is free. The tests may share gates, and the size of each test counts all the gates needed for its output.
+
+\begin{corollary}[Integer votes]\label{cor:votes}
+Let $D=2^n$. Suppose a vote computes $\MC_{\floor{D/n}}$ exactly.
+\begin{enumerate}[label=\textup{(\roman*)}]
+\item For every fixed $0<\eps\le3$, if each test has at most $(3-\eps)D$ gates, then $\|a\|_1\ge 2^{\Omega_\eps(D/n)}$ for all sufficiently large $n$.
+\item For $n\ge2^{128}$ and $w=\ceil{\log n}$, if each test has at most $(3-11w/n)D$ gates, then
+\[
+                        \|a\|_1>2^{D/(2^{40}n^{24})}.
+\]
+\end{enumerate}
+\end{corollary}
+For majority, $\|a\|_1$ counts votes with repetitions. If $|a_j|\le A$ for $A>0$, at least $\|a\|_1/A$ tests are needed. With unrestricted weights the conclusion concerns total weight.
+
+\begin{proof}
+We use the unit gap of an integer vote as in the discriminator lemma of Hampton and Khan~\cite[Lemma~4.1]{HK}. Here we need a single distribution over tests that works on every input. Complement the tests with negative coefficients and give each resulting test weight $|a_j|$. The new score $V$ lies in $[0,\|a\|_1]$ and satisfies
+\[
+          V-r=\sum_j a_j T_j(X)-t,\qquad
+          r=t+\sum_{a_j<0}|a_j|.
+\]
+Clip $r$ to $r'=\min(\|a\|_1+1,\max(0,r))$. On positive inputs $V\ge r'$. On negative inputs integrality gives $V+1\le r'$. Add the constant one with weight $\|a\|_1+1-r'$ and the constant zero with weight $r'$. Draw one output with probability proportional to its weight, independently of the input. The accepting weight $\|a\|_1+1-r'+V$ is at least $\|a\|_1+1$ on positives and at most $\|a\|_1$ on negatives. Thus success on every input is at least
+\[
+             \frac{\|a\|_1+1}{2\|a\|_1+1}=\frac12+\frac{1}{2(2\|a\|_1+1)}.
+\]
+Each draw uses at most one extra gate to complement the output. If advantage $\alpha/2$ on every input forces a draw larger than $b\ge0$ and all tests have size at most $b-1$, then $2\|a\|_1+1>1/\alpha$. Otherwise the sampler achieves the required advantage within budget.
+
+For \textup{(i)}, take $\sigma=1$ and fix $u\ge40$ with $73\cdot2^{-u}<\eps/2$. For all sufficiently large $n$, $u\le w$, $\rho>0$ and~\eqref{eq:sigma} gives $b\ge(3-\eps)D+1$. Apply Corollary~\ref{cor:sigma} with $\log(1/\alpha)=D/(2^{23u+16}n)=\Omega_\eps(D/n)$.
+
+For \textup{(ii)}, take $u=w$. The proof of Theorem~\ref{th:main} gives $b=(9\rho_*-6-1/n)D$ at advantage $\alpha/2$ before rounding. Since $v=\ceil{\log w}\le w/16$,
+\[
+                 b-(3-11w/n)D=(2w-9v-145)D/n\ge1.
+\]
+Using $2^w<2n$ and $41+24w\le n$ gives
+\[
+  \log(2\|a\|_1+1)>\log(1/\alpha)=\frac{D}{2^{23w+16}n}
+       \ge\frac{2D}{2^{40}n^{24}}\ge\frac{D}{2^{40}n^{24}}+2,
+\]
+which proves the claim.
+\end{proof}
+
+\section{An exact affine decision tree}\label{sec:tree}
+
+\subsection{Computations on a cell}\label{sec:plans}
+The input of the tree is always the original vector $X\in\F^N$. At a node with cell $S$ we keep a concrete computation, called a \emph{plan}, whose output agrees with $T(X)$ for every $X\in S$. In a plan we may use constants, copies and complements for free. Each instruction stores one further signal. The total price of the instructions is our potential.
+\begin{center}
+\begin{tabular}{@{}llr@{}}
+\toprule
+Instruction & Signal stored & Price\\
+\midrule
+Source & Any affine form in $X$ & 6\\
+Ordinary gate & Any binary function of two stored signals & 1\\
+Private gate & Any binary function of a stored signal and an affine form in $X$ & 6\\
+\bottomrule
+\end{tabular}
+\end{center}
+Only the result of a private gate is stored. Its affine operand is part of the instruction. In particular, a private form can still refer to an original input whose stored copy has been removed. Initially we store the $N$ coordinates and run the circuit. The price is at most $6N+g$.
+
+A \emph{reader} of a stored signal is a gate using it as a stored argument. A private gate has one such argument. An essential binary function is, up to input and output complements, either \XOR{} or \AND. We absorb these complements into the uses of the corresponding wires. Thus each argument of an \AND{} has a \emph{blocking} value, which makes the gate constant, and a \emph{passing} value, which makes it copy the other argument.
+
+\mcstep{Pointwise replacement}
+To delete instructions on $S'\subseteq S$, we specify how to supply every surviving use, including the output. A supplied literal may be complemented separately at each use. The replacement values must be available before their readers in the new order. When one removed gate feeds another, compose their substitutions in topological order. Induction along the new order proves equality of all retained values on $S'$. If a signal is dropped without replacement, we must account for \emph{all} its readers.
+
+We compare plans by the \emph{ordered pair} of the price and the number of private gates, in lexicographic order. Each operation below decreases this pair, except the labelling in item~2, which only records affine forms.
+\begin{enumerate}
+\item Discard gates and sources that do not lead to the output. Substitute constants and simplify unary functions or repeated arguments. Merge ordinary products testing the same pair of signed wires, keeping the earlier copy. A private gate reduced to its private literal can be replaced by a source at the same price.
+\item Label the sources by their affine forms and propagate labels through \XOR{} gates whenever both arguments have labels. Use linear elimination on $S$ to substitute constant forms, including private operands, and to merge labelled signals equal up to sign, keeping the earlier one. Replace a private \XOR{} on a labelled parent by a source for the sum, at unchanged price and with one fewer private gate.
+\item If a source $y$ has just one reader, an ordinary gate $J(y,Z)$, drop the stored $y$ and use its defining form privately in $J$. The signal at every use of $J$ is unchanged. The price goes from $7$ to $6$. We call this operation \emph{folding}.
+\end{enumerate}
+A plan is \emph{normalized} when no operation applies. If its output is labelled, at most one final question reads it, and a constant output needs none. We never need to test equivalence of arbitrary nonlinear subcircuits.
+
+\subsection{Exposing the first gate}
+Suppose the output is unlabelled. Scan the gates in topological order and stop at the first private gate, ordinary \XOR{} with at least two readers, or ordinary \AND. We call it the \emph{chosen gate}. If the scan reached the end, every gate would be an ordinary \XOR{} and the output would be labelled. All gates preceding the chosen one are single-use ordinary \XOR{} gates. In particular all its stored arguments are labelled.
+
+\begin{lemma}\label{lem:expose}
+Without increasing the price or the number of private gates of the normalized plan, we can make each stored argument of the chosen gate a source. The procedure works even when the old source forms are linearly dependent on $S$.
+\end{lemma}
+\begin{proof}
+We use the source recovery idea of~\cite[\S3]{Kav}. The chosen gate has $k\in\{1,2\}$ stored arguments. Each is the root of a tree of single-use ordinary \XOR{} gates over sources, and these trees have a total of $m$ internal vertices. Every internal vertex has just one reader, so these trees have disjoint interiors and $m+k$ source occurrences. Sources can recur. Cancel repeated terms within each root and write
+\[
+            a_i=c_i\xor\bigoplus_{z\in R_i}z,\qquad
+            \sum_i |R_i|\le m+k .
+\]
+Each $R_i$ is nonempty. For $k=2$ the two sets differ, since equality would give equal or complementary arguments on $S$.
+
+Store the $a_i$ directly as affine forms. For $k=1$ omit one old source $u\in R_1$. For $k=2$, after relabelling if necessary, omit $u\in R_1\setminus R_2$ and $v\in R_2$. Recover $v$ first by adding to $a_2$ the offset and all terms of $R_2$ except $v$. This uses no $u$. Recover $u$ in the same way from $a_1$, using the restored $v$ if needed. The single-root case uses just the latter operation.
+
+We have exchanged $k$ stored sources for $k$ others and used at most $\sum_i(|R_i|-1)\le m$ ordinary gates for recovery. The chosen gate can run immediately on the new sources. All old sources are then available with their original values for every remaining instruction. The discarded tree interiors had no other use.
+\end{proof}
+
+Normalize again. If the ordered pair has decreased, restart on the same cell. Otherwise the chosen gate and its readers are intact and its arguments are now sources. The number of strict decreases between questions is bounded by $(6N+g+1)^2$. Finding the trees, forming the new affine labels and testing them on $S$ take polynomial time per pass. The plan size is bounded by its initial price. This gives a polynomial bound on the work before each question.
+
+\subsection{One or two questions}\label{sec:questions}
+Before each question we assign numbers $9-d$ and $9+d$ to its two answers, where $0\le d\le3$. We call them \emph{credits} and list them in the order in which the answers are discussed. A \emph{step} consists of one question, except on one branch of the last case below, where it has two. At the end of each step the price will have fallen by at least the sum of the credits received during the step.
+
+Table~\ref{tab:credits} gives the rule. For a product $\Pi=xy$, write $J_x,J_y$ for the other readers when both arguments have exactly two reads. In the last three rows they are distinct and neither reads $\Pi$. Up to order, the credit pairs are precisely those in~\eqref{eq:planvectors}.
+
+\begin{table}[!htbp]
+\centering\small
+\renewcommand{\arraystretch}{1.13}
+\begin{tabular}{@{}p{.56\linewidth}p{.21\linewidth}l@{}}
+\toprule
+Configuration & Ask & Credits\\
+\midrule
+Source $x$ with a private reader & $x$ & $12,6$\\
+Shared sum $F$ with at least two ordinary readers & $F$ & $9,9$\\
+Shared sum $F$ with a private reader & $F$ & $12,6$\\
+Product with at least three ordinary reads of $x$ & $x$ & $9,9$\\
+$J_x=J_y$ is a sum & the sum & $9,9$ or $12,6$\\
+$J_x=J_y$ is a product & the corner line & $12,6$\\
+$J_x$ reads $\Pi$ (or interchange $x,y$) & $y$ & $9,9$\\
+\midrule
+$\Pi$ has an ordinary reader & $x$ & $10,8$\\
+Only private sums read $\Pi$ & $x$ & $9,9$\\
+Readers of $\Pi$ all private, including a product & $x$, then $y$ if $x=1$ & $9,9$ then $6,12$\\
+\bottomrule
+\end{tabular}
+\caption{Questions after exposing the first gate. The last row assigns nine to each answer to $x$. Only the passing branch asks the second question.}
+\label{tab:credits}
+\end{table}
+
+\mcstep{A source with a private reader}
+A private reader of a source $x$ must be an \AND{} after normalization. Ask $x$. Its cost $6$ disappears on both sides. The reader becomes constant on the blocking side, saving another $6$. On the passing side we can store the private literal as a source. Assign $12,6$. This handles a chosen private gate.
+
+\mcstep{A shared affine sum}
+Let the chosen gate be $F=x\xor y$ with at least two readers. Ask $F$. Keeping $y$ recovers $x=F\xor y$ as a literal, so $x$ and $F$ save $7$ in total. Every ordinary reader of $F$ is now unary. Two such readers permit $9,9$. If there is a private reader, it is an \AND{} since $F$ carries an affine label. Its blocking side saves $6$ more and we can use $12,6$.
+
+\mcstep{A product of sources}
+Suppose the chosen gate is $\Pi=xy$, using signed literals so that zero blocks. If either source has a private reader we can use the first case. An argument having at least three ordinary readers yields $6+3=9$ on either answer when queried. Otherwise each has exactly two ordinary readers, since a source with a single reader would have been folded. Call their other readers $J_x,J_y$. The gate $\Pi$ is not the output since the other readers have to reach the output. The forms $x,y$ are nonconstant and distinct up to sign on $S$. Their linear parts on the direction space of $S$ are therefore independent over $\F$. All four pairs of values occur equally often.
+
+\begin{enumerate}[label=\textup{(\roman*)}]
+\item \emph{The same second reader.} If $J_x=J_y=J$ is an \XOR, ask $J$. One of $x,y$ now suffices to supply both arguments and both gate values. Dropping one source and the two gates saves $8$. The labelled $J$ has a reader since otherwise the output would have been labelled. An ordinary reader brings the saving to $9$ on both sides. A private \AND{} reader permits $12,6$.
+
+If $J$ is an \AND, the two gates single out distinct corners of the square of $(x,y)$, up to output signs. Query membership in the line through those corners. This is a question about $x$, $y$ or $x\xor y$. Off the line both gates are constant. They exhaust the uses of $x,y$, giving $14$. On the line we keep a varying coordinate, from which both gate values are literals, giving $8$. Assign $12,6$.
+
+\item \emph{A second reader uses the product.} If $J_x$ reads $\Pi$, ask $y$. Both $\Pi$ and $J_y$ are unary or constant. The arguments of $J_x$ are functions of $x$ alone, even if $J_y$ also reads $\Pi$. Dropping $y,\Pi,J_y,J_x$ saves $9$ on each side. Interchange $x,y$ when $J_y$ reads $\Pi$.
+\end{enumerate}
+
+In the remaining case $J_x\ne J_y$ and neither reads $\Pi$. Ask $x$. Dropping $x,\Pi,J_x$ saves $8$ on both sides. At $x=0$ the product is constant, and $y$ has only one remaining use, in $J_y$. Folding it saves one more. If $J_y$ reads $J_x$, its other argument is the literal or constant supplied for $J_x$. If $J_x$ reads $J_y$, compute the folded value of $J_y$ first. There are three possibilities for the readers of $\Pi$.
+\begin{enumerate}
+\item An ordinary reader $P$ becomes unary at $x=0$. It is distinct from $J_x,J_y$. This permits $10,8$.
+\item All readers are private \XOR{} gates. At $x=1$ the product transmits $y$. Replace \emph{each} of these sums by a source for the resulting affine form, at the same price. Thus $J_y$ is the only remaining reader of the stored $y$ on both branches. Fold it and assign $9,9$.
+\item All readers are private and one is an \AND{} gate $P$. Assign $9,9$ to the first question. At $x=0$ the step is complete. At $x=1$ retain the restricted plan and immediately ask $y$. It still varies, by independence. Over the two questions we save $12$ for $x,y$ and $3$ for the distinct gates $\Pi,J_x,J_y$. On the answer blocking $P$ we save another $6$. The totals $15,21$ pay for the first $9$ and a further $6,12$.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small,
+  ask/.style={draw=accent,fill=accent!6,thick,circle,minimum size=8mm,text=ink},
+  terminal/.style={draw=rulegray,fill=ink!3,rounded corners=2pt,minimum width=24mm,minimum height=8mm,text=ink},
+  edge/.style={->,draw=muted,line width=.65pt}]
+  \node[ask] (x) at (0,0) {$x$};
+  \node[ask] (y) at (4,-.78) {$y$};
+  \node[terminal] (zero) at (9, .75) {$9$};
+  \node[terminal] (pass) at (9,-.58) {$9+6=15$};
+  \node[terminal] (block) at (9,-1.92) {$9+12=21$};
+  \draw[edge] (x) -- node[above,sloped] {$\Pi$ blocked} (zero);
+  \draw[edge] (x) -- node[below,sloped] {$\Pi=y$} (y);
+  \draw[edge] (y) -- node[above,sloped] {$P$ passes} (pass);
+  \draw[edge] (y) -- node[below,sloped] {$P$ blocked} (block);
+\end{tikzpicture}
+\caption{Credits for a product with a private \AND{} reader $P$. The right column gives the total for the completed step. At the middle node the price may have dropped by only eight.}
+\label{fig:two}
+\end{figure}
+
+\mcstep{A step with savings ten and eight}
+Take independent sources $x,y,z$ and six ordinary gates
+\[
+  \Pi=xy,\qquad A=x\xor z,\qquad B=yz,\qquad P=\Pi\xor z,\qquad T=(A\xor B)P .
+\]
+Here $J_x=A$, $J_y=B$ and $P$ reads $\Pi$. The price is $3\cdot6+6=24$. At $x=0$ both $A$ and $P$ supply $z$. The only remaining use of $y$ is in $B$, so we fold $y$ into $B$. The source $z$, the private product and the last two gates cost $6+6+2=14$. At $x=1$ we have $\Pi=y$ and $A=\bar z$. Both $B$ and $P$ still read $y$. Two sources and four ordinary gates cost $12+4=16$. Figure~\ref{fig:fold} shows the two substitutions before any further simplification.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small,
+ gate/.style={draw=muted,fill=ink!3,rounded corners=1.5pt,minimum width=9mm,minimum height=6mm,inner sep=2pt,text=ink},
+ priv/.style={gate,draw=accent,fill=accent!8,dashed},
+ arr/.style={->,muted,semithick},
+ hd/.style={text=ink,font=\small\sffamily\bfseries}, note/.style={font=\footnotesize\sffamily,text=muted}]
+ \foreach \x/\titletext/\srcs in {0/Before/{$x,y,z$},5/{$x=0$}/{$z$},10/{$x=1$}/{$y,z$}}{
+   \node[hd] at (\x,2.1) {\titletext};
+   \node[note] at (\x,1.63) {Stored sources \srcs};
+ }
+ \foreach \x in {2.5,7.5} \draw[rulegray] (\x,2.25) -- (\x,-2.6);
+ \node[gate] (pi) at (1.25,.84) {$\Pi=xy$};
+ \node[gate] (a) at (-1.55,0) {$x\xor z$};
+ \node[gate] (b) at (-.17,0) {$yz$};
+ \node[gate] (p) at (1.25,0) {$\Pi\xor z$};
+ \node[gate] (s) at (-.86,-.90) {$\xor$};
+ \node[gate] (t) at (.16,-1.85) {$\land$};
+ \draw[arr] (pi) -- (p);
+ \draw[arr] (a) -- (s);
+ \draw[arr] (b) -- (s);
+ \draw[arr] (s) -- (t);
+ \draw[arr] (p) -- (t);
+ \node[priv] (b0) at (5,0) {$y_{\rm priv}z$};
+ \node (z0) at (3.52,0) {$z$};
+ \node (zz) at (6.48,0) {$z$};
+ \node[gate] (s0) at (4.28,-.90) {$\xor$};
+ \node[gate] (t0) at (5.16,-1.85) {$\land$};
+ \draw[arr] (z0) -- (s0);
+ \draw[arr] (b0) -- (s0);
+ \draw[arr] (s0) -- (t0);
+ \draw[arr] (zz) -- (t0);
+ \node (z1) at (8.45,0) {$\bar z$};
+ \node[gate] (b1) at (9.83,0) {$yz$};
+ \node[gate] (p1) at (11.25,0) {$y\xor z$};
+ \node[gate] (s1) at (9.14,-.90) {$\xor$};
+ \node[gate] (t1) at (10.16,-1.85) {$\land$};
+ \draw[arr] (z1) -- (s1);
+ \draw[arr] (b1) -- (s1);
+ \draw[arr] (s1) -- (t1);
+ \draw[arr] (p1) -- (t1);
+ \foreach \x/\val in {0/24,5/14,10/16} \node[hd,text=accent] at (\x,-2.58) {Price \val};
+\end{tikzpicture}
+\caption{Folding after $x=0$. Each solid box costs one. The dashed product costs six, including its private operand $y$. Both occurrences of $z$ use the same stored source.}
+\label{fig:fold}
+\end{figure}
+
+\subsection{From credits to depth}
+\begin{proof}[Completion of the proof of Theorem~\ref{th:tree}]
+The replacements above preserve the answer on every input reaching a node. Each question decreases the dimension of its cell by one. On a point every affine source or private operand is fixed, so normalization evaluates the plan. This proves termination and exactness, including the possible last question that reads an affine output.
+
+That final reading question receives no credits. On any complete path the credits sum to at most $6N+g$, since the price starts at most $6N+g$, stays nonnegative and falls by at least the credits of each step. Every prefix satisfies the same bound since the remaining credits are nonnegative. This includes a prefix ending at the middle node of Figure~\ref{fig:two}.
+
+After the credited questions run out, pad the sequence with nines. Conditional on the previous answers the next credit $Z_i$ has values $9\pm d_i$ with equal probability, where $0\le d_i\le3$ is determined by the past. For $\lambda>0$ the conditional mean of $e^{\lambda(9-Z_i)}$ is
+\[
+           \cosh(\lambda d_i)\le e^{9\lambda^2/2}
+\]
+by comparison of power series. Iterating and applying Markov's inequality with $\lambda=t/(9h)$ gives
+\[
+   \Pr\left[\sum_{i=1}^h Z_i\le9h-t\right]\le e^{-t^2/(18h)}
+   \qquad(t>0).
+\]
+If $L>h$, at least $h$ credited questions precede any final reading question. Their total is at most $6N+g$. Taking $t=9h-6N-g$ when positive proves~\eqref{eq:tail}. Otherwise the asserted bound is one.
+\end{proof}
+
+\section{Preserving rank with a small circuit}\label{sec:rank}
+We next construct the row maps for Theorem~\ref{th:law}. A fixed subspace should retain its dimension for almost every choice of a short seed. The seed and the output length both count against the space available in a row. This is a seeded rank condenser in the sense of Forbes and Guruswami~\cite{FG}. Known linear lossless condensers give a polynomial-time construction for the generator in Section~\ref{sec:generators}. For MCSP we also need to bound the number of gates as the seed overhead shrinks. The inner circuit must compute a bit of the final table within the budget $\floor{\sigma D/n}$.
+
+\begin{lemma}\label{lem:rank}
+Let $u\ge40$ be an integer, $\theta=2^{-u}$, $M\ge2^{14u+40}$ a power of two and $0\le R\le M$ an integer. There are binary linear maps $A_\xi:\F^M\to\F^t$ indexed by $p$ bits with
+\begin{equation}\label{eq:rank}
+  p+t\le R+2\theta M,\qquad
+  \Pr_\xi[A_\xi\text{ is not injective on } V]\le 2^{-M/2^{13u+14}}
+\end{equation}
+for each fixed subspace $V\le\F^M$ of dimension at most $R$ and uniform $\xi$. We can meet either of the following requirements, possibly with different families.
+\begin{enumerate}
+\item Each of $(\xi,x)\mapsto A_\xi x$ and $(\xi,y)\mapsto A_\xi^\top y$ has a nonuniform $\B$ circuit of at most $2^{7u+50}M$ gates for all its outputs together.
+\item The matrix can be constructed deterministically from the parameters and $\xi$ in time $\poly(M)$.
+\end{enumerate}
+\end{lemma}
+
+The construction repeatedly removes $m$ dimensions while the remaining space is large. A final sample separates the vectors of the small residual space. The main cost issue is how to obtain $m$ independent observations with far fewer than $m$ random bits.
+
+\mcstep{Where the parameters enter}
+The construction works in two stages. While the remaining subspace has dimension at least $\chi M$, a projection removes $m$ dimensions using a short seed. An independent sample then deals with the remaining kernel. Table~\ref{tab:rankpars} also records how Section~\ref{sec:law} chooses the row dimensions. Within this section $M$ and $R$ are arbitrary inputs to Lemma~\ref{lem:rank}.
+
+\begin{table}[!htbp]
+\centering\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}llp{.52\linewidth}@{}}
+\toprule
+Parameter & Value & Role in the proof\\
+\midrule
+$u,\theta$ & $40\le u\le w,\ \theta=2^{-u}$ & The row map uses $p+t\le R+2\theta M$ bits.\\
+$B$ & $2^{w+10u}$ & Number of rows. The circuit overhead per row fits because $2^{9u}M\le\theta D/n$.\\
+$M$ & $D/B$ & Row length. The code and the probability estimates use $M\ge2^{14u+40}$.\\
+$R$ & $\floor{(\rho+2\theta)M}$ & Rank limit, at least $\floor{2\theta M}$ above $\floor{\rho M}$.\\
+\midrule
+$\chi$ & $2^{1-2u}$ & Stop repeated projection below dimension $\chi M$.\\
+$B_0$ & $2^{3u+10}$ & Number of groups. Earlier groups occupy at most $B_0L_0=\chi M/8$ coordinates.\\
+$Q,P_0$ & $2^{5u+12},\ 2^{4u}$ & Choose one of $Q$ blocks of length $P_0$ per interval. Its contribution is at most $P_0$.\\
+$L_0$ & $M/Q$ & Group length. The expected number of hits is at least $\chi L_0/2$.\\
+$b$ & $\chi L_0/8$ & Outputs per group. With $2b$ independent hits the second failure probability is at most $2^{-b}$.\\
+$m$ & $B_0b=2^{-4u-4}M$ & Outputs per projection, with $p_0\le\theta m/2$ seed bits.\\
+$a_0$ & $M/2^{13u+14}$ & Failure exponent per row. Equation~\eqref{eq:risk} uses $a_0/2\ge D/(2^{23u+16}n)$.\\
+\bottomrule
+\end{tabular}
+\caption{Parameters of the rank construction and its use in the ordinary lookup. The top four rows specialize Lemma~\ref{lem:rank} to Section~\ref{sec:law}. The shared lookup uses $\rho_*$ in place of $\rho$.}
+\label{tab:rankpars}
+\end{table}
+
+\mcstep{A deviation estimate}
+If independent $Z_i$ lie in intervals of lengths $r_i$, either one-sided deviation of their sum by $v>0$ has probability at most $\exp(-2v^2/\sum_i r_i^2)$. Indeed the second derivative of $\ln\E e^{\lambda Z_i}$ is a variance under exponential reweighting, at most $r_i^2/4$ by measuring squared distance from the interval midpoint. Integrating twice for the centered variable gives an upper bound $\lambda^2r_i^2/8$ on the log moment. Independence and Markov's inequality give the assertion with $|\lambda|=4v/\sum_i r_i^2$. We use this estimate three times: for the polynomial-time code, for selecting groups in Section~\ref{sec:projection} and for the shifts in Section~\ref{sec:columns}.
+
+\subsection{An intersecting binary code}
+For powers of two $a$ we use a linear map $E_a:\F^a\to\F^{64a}$ with the following properties. Every nonzero input gives weight at least $8a$, and the supports of the images of any two nonzero inputs intersect. We first construct such a map with at most $2^{24}a$ \XOR{} gates.
+
+For $a=1$ repeat the one bit. Otherwise choose a linear map $S:\F^a\to\F^{a/2}$ with at most eight ones per column that kills no nonzero vector of weight at most $a/256$. To see existence, in each column add the unit vectors of eight independently sampled rows with replacement. A vanishing sum of $j$ columns has used at most $4j$ distinct rows since every multiplicity is even. By a union bound the failure probability is at most
+\[
+ \sum_{1\le j\le a/256}\binom aj\binom{a/2}{4j}\left(\frac{8j}{a}\right)^{8j}
+ \le \sum_{1\le j\le a/256}
+         \left(8^4e^5(j/a)^3\right)^j<1.
+\]
+Indeed $8^4e^5/256^3<1/16$. An empty sum is zero.
+
+For $x\ne0$ the word $z(x)=(x,E_{a/2}(Sx))$ of length $33a$ now has weight at least $a/256$. Form each output independently as the sum of $2^{14}$ independent terms, each zero with probability $1/2$ and otherwise a uniformly selected coordinate of $z(x)$. The expected sign of an output bit is
+\[
+   \gamma_x=(1-|z(x)|/(33a))^{2^{14}}.
+\]
+It is nonnegative, and for $x\ne0$ it is at most $e^{-64/33}<1/4$. Thus each such bit is one with probability at least $3/8$. For two nonzero inputs the probability of two ones in the same position is $(1-\gamma_x-\gamma_y+\gamma_{x+y})/4\ge1/8$ by linearity.
+
+For a fixed nonzero input, the output weight $W$ satisfies
+\[
+ \Pr[W<8a]\le 2^{8a}\E 2^{-W}
+           \le 2^{8a}(13/16)^{64a}\le 2^{-8a}.
+\]
+The failure of intersection for a fixed pair has probability at most $(7/8)^{64a}<2^{-8a}$. The sum of both bounds over all inputs and pairs is less than one. Fix the wiring. Its cost satisfies
+\[
+      C(a)\le C(a/2)+8a+64a\cdot 2^{14}\le 2^{24}a .
+\]
+
+\mcstep{A polynomial-time alternative}
+Only $a\ge64$ is needed for this version. Set $c=\ceil{\log(4a)}$ and $k=\ceil{a/c}$. Pad the input and read it as the coefficients of a polynomial of degree less than $k$ over the field of size $2^c$. Evaluate it at $3k$ distinct points. This is possible since $3k\le2^c$. A nonzero polynomial has more than $2k$ nonzero evaluations. Two such polynomials are both nonzero at some common position. A field representation can be found by testing monic degree-$c$ polynomials for irreducibility by trial division, in polynomial time since $2^c=O(a)$.
+
+Encode each symbol by the same binary linear map from $c$ bits to $16c$ bits with minimum weight at least $4c$ and intersecting supports for nonzero words. For independent uniform rows, the expected number of violations is at most
+\[
+             2^c e^{-2c}+4^c(3/4)^{16c}<1 .
+\]
+The first term uses the deviation estimate above and the second uses independence of two distinct nonzero binary vectors. Equal pairs are covered by the weight test. Choose one row at a time without increasing the conditional expectation. For each of the $2^c$ row choices, enumerate the words and pairs. The remaining probabilities are binomial tails for the weights and powers of $3/4$ for pairs still disjoint. These are exact rational computations with polynomial bit length. This gives the required map deterministically. Its concatenation with the evaluation code has weight at least $8kc\ge8a$, has intersecting supports, and has length $48kc\le64a$, as $c\le a/3$. Pad by zeroes.
+
+\subsection{Many linearly independent observations from one seed}\label{sec:projection}
+Let $W\le\F^M$ have dimension at least $\chi M$. Use the parameters
+\begin{equation}\label{eq:projection}
+\begin{aligned}
+ \chi&=2^{1-2u}, & B_0&=2^{3u+10}, & Q&=2^{5u+12}, & P_0&=2^{4u},\\
+ L_0&=M/Q, & b&=\chi L_0/8, & m&=B_0 b=2^{-4u-4}M .
+\end{aligned}
+\end{equation}
+We will construct a random map to $\F^m$ whose restriction to $W$ is onto with high probability. It will cost at most $\theta m/2$ seed bits.
+
+\mcstep{Selecting the groups}
+Split the $M$ coordinates into $L_0/P_0$ intervals, each containing $Q$ blocks of length $P_0$. To form one group of length $L_0$, choose a uniform block independently in every interval. Choose $B_0$ groups independently. Coordinates may occur in multiple groups.
+
+Before selecting group $i$, let $W_i\subseteq W$ be the space of vectors zero on \emph{all coordinates} of the preceding groups. Since $B_0L_0=\chi M/8$, its dimension is at least $\chi M/2$. Fix a set of $\dim W_i$ coordinates on which the projection of $W_i$ is bijective, that is, whose coordinate functions form a basis of the dual of $W_i$. The number of these coordinates selected into group $i$ has mean at least $\chi L_0/2$. The $L_0/P_0$ contributions are independent in $[0,P_0]$, conditional on earlier groups. The probability of fewer than $\chi L_0/4$ hits is therefore at most
+\begin{equation}\label{eq:hits}
+            e^{-\chi^2 L_0/(8P_0)}=\exp(-M/2^{13u+13}).
+\end{equation}
+Except for $B_0$ times this probability, the image $U_i$ of each $W_i$ in its group has dimension at least $\chi L_0/4=2b$.
+
+\mcstep{Reusing one matrix}
+Let $D_b$ be the first $b$ columns of $E_{L_0}$. Independently of the groups choose $z\in\F^{64L_0}$ uniformly. Apply the same $b$-row matrix
+\[
+                       H_z=D_b^\top\operatorname{diag}(z)E_{L_0}
+\]
+to every group. For fixed $v\in\F^b\setminus\{0\}$ the vector $H_z^\top v$ is uniform on $\F^{L_0}$. In fact, for every $x\ne0$, its inner product with $x$ is the parity of the $z$-bits on the intersection of the supports of $D_bv$ and $E_{L_0}x$. This intersection is nonempty. The linear map from $z$ to $H_z^\top v$ thus has no nonzero vector annihilating its image and is onto.
+
+Condition on a good choice of groups. If $H_zU_i\ne\F^b$, some $v\ne0$ has $H_z^\top v\in U_i^\perp$. Its probability for fixed $v$ is at most $2^{-2b}$. Taking the union over $v$ and then $i$ costs at most $B_0 2^{-b}$. The spaces $U_i$ were all fixed before $z$ was sampled. The failure events may be dependent.
+
+On success the joint map is onto $\F^m$ on $W$. Starting from zero, correct the desired output blocks in order. At stage $i$ one can add a vector in $W_i$ producing any required correction while leaving earlier blocks unchanged. This explains why we zeroed entire groups in defining $W_i$.
+
+The choice of groups and of $z$ uses
+\[
+  p_0=B_0(L_0/P_0)\log Q+64L_0,\qquad
+  \frac{p_0}{m}=(5u+12)2^{-2u+2}+2^{-u-2}\le\theta/2.
+\]
+Combining the two failure bounds gives $B_0(\exp(-M/2^{13u+13})+2^{-b})$.
+
+\subsection{Finishing the rank construction}
+\begin{proof}[Proof of Lemma~\ref{lem:rank}]
+Stack $T=\max\{0,\ceil{(R-\chi M)/m}\}$ independent copies of the preceding map. At each stage consider the kernel of all previous observations on $V$. If its dimension is at least $\chi M$, a successful projection reduces it by $m$. Otherwise it stays below $\chi M$. The next seed is independent of this kernel. Since $m\le\chi M$, we have $Tm\le R$ and $R-Tm\le\chi M$. Outside the accumulated failure event the remaining kernel has dimension at most $\chi M$, also when $T=0$.
+
+For a final independent sample, divide the $64M$ coordinates of $E_M$ into $j=64M/2^{2u}=32\chi M$ blocks of length $2^{2u}$. Take one independent uniform position per block. For a fixed nonzero codeword let $q_i$ be the fraction of ones in block $i$. The chance of missing its support is $\prod_i(1-q_i)\le e^{-j/8}$ since $\sum_i q_i\ge j/8$. The union bound on the residual kernel gives $2^{\chi M}e^{-j/8}\le2^{-3\chi M}$.
+
+The complete map has $t=Tm+j\le R+\theta M/2$ outputs and uses $p=Tp_0+2uj\le\theta M$ seed bits. Put $a_0=M/2^{13u+14}$. Its failure probability is bounded by
+\[
+ TB_0(e^{-2a_0}+2^{-b})+2^{-3\chi M}
+ \le (2TB_0+1)2^{-2a_0}\le 2^{-a_0}.
+\]
+Here $TB_0\le 2^{7u+14}$, $b=2^{6u}a_0$ and $a_0\ge2^{u+26}$. These estimates prove~\eqref{eq:rank}.
+
+\mcstep{Cost in both directions}
+For an \XOR{} circuit of $c$ gates and $d$ outputs, the transpose needs at most $2c+d$ \XOR{} gates. In reverse order, sum the contributions from all readers and send the sum to both parents. This preserves the pairing of the input and output vectors and uses at most the number of original edges including output reads. Constants here are zero. Multiplication by $\operatorname{diag}(z)$ uses one \AND{} per bit in either direction.
+
+Selecting one of $Q$ blocks of length $P_0$ costs at most $6QP_0$ gates. A binary prefix tree decodes the index in fewer than $2Q$ gates using the two masks $a\land b$ and $a\land\bar b$. Mask and sum the bits for each output position. The transpose sends a masked copy to each destination. Thus one group including $H_z$ costs at most $6M+2^{28}L_0$ in either direction, using $C(L_0)\le2^{24}L_0$ for the code. Overlaps in the transpose require at most $M$ further additions per group and per projection. The final sample with the code costs at most $2^{28}M$ in either direction, including selection. The total is at most
+\[
+                    (TB_0+1)2^{32}M\le2^{7u+50}M .
+\]
+Here $7u$ comes from the number of projection groups, at most $2^{4u+4}$ projections with $2^{3u+10}$ groups each. All seed bits are ordinary circuit inputs in this count. With the polynomial-time code we can construct the matrices explicitly and multiply them in polynomial time.
+\end{proof}
+
+\section{One distribution for every affine test}\label{sec:law}
+\mcstep{Theorem~\ref{th:law} in full}
+Let $n,w,D$ be as in Theorem~\ref{th:main}. Let $40\le u\le w$ be an integer, $\theta=2^{-u}$, $0<\sigma\le1$, and put
+\begin{equation}\label{eq:lawpars}
+  s=\floor{\sigma D/n},\qquad
+  \rho=\sigma-\frac{3w+5}{n}-8\theta>0,\qquad
+  \alpha=2^{-D/(2^{23u+16}n)} .
+\end{equation}
+For $Y=\{X:\MC_s(X)=1\}$ we have $U(Y)\le\alpha^2$. There exists a distribution $\nu$ supported on $Y$ such that every affine cell $S$ of codimension at most $\rho D$ satisfies~\eqref{eq:law}.
+
+For the simplified statement, first fix $u\ge40$ with $8\theta<\Delta/2$. For large $n$ we have $u\le w$ and $(3w+5)/n<\Delta/2$, so $\rho>\sigma-\Delta$ and we may take $c_\Delta=2^{-23u-16}$. At $\sigma=1$ and $u=w$, Section~\ref{sec:wide} increases the codimension limit to $\rho_*D$ from~\eqref{eq:wide-rho} with the same $\alpha$.
+
+The proof has two parts. We count the positive tables, then generate a random one row by row and pay for a circuit evaluating any one of its bits.
+
+\subsection{Counting tables at the endpoint}
+We give the count used in~\cite[\S2]{Kav} via a depth-first description of the circuit, related to the stack representation in~\cite[\S2]{FM}.
+
+Let $s_0=\max\{s,n+2\}\le D/n$. Trace a circuit backwards from its output, discovering each reachable gate once, with its two arguments in order. On any later visit to a gate, write a reference to its discovery number. If $k$ distinct gates are reached, the description has a full ordered binary tree with $k$ internal nodes and $k+1$ leaves. A leaf names an input, a constant or a previously discovered gate. Even allowing invalid references, there are at most $4^k$ tree shapes, $16^k$ assignments of gate masks and $(2s_0)^{k+1}$ choices of the leaves. Discovery order supplies the gate numbers without extra labels. Thus
+\[
+ |Y|\le 2s_0\sum_{k=0}^{s_0}(128s_0)^k\le 2s_0(256s_0)^{s_0}.
+\]
+Using $\log(2s_0)\le s_0$ and $\log s_0\le n-\log n$ gives
+\begin{equation}\label{eq:rare}
+   \log |Y|\le (n-\log n+9)s_0,\qquad
+   U(Y)\le 2^{-(\log n-9)D/n}\le\alpha^2 .
+\end{equation}
+The $\log n$ term in this count keeps the estimate useful even for $\sigma=1$.
+
+\subsection{How the distribution is sampled}
+Use $B$ rows of length $M$, with
+\begin{equation}\label{eq:array}
+       B=2^{w+10u},\qquad M=D/B,\qquad R=\floor{(\rho+2\theta)M}.
+\end{equation}
+We have $0\le R\le M$ and $M\ge2^{14u+40}$. Throughout, $w\le n/2^{110}$ follows from $w\ge128$ and $2^{w-1}<n$. Take the circuit version of Lemma~\ref{lem:rank}. Then
+\begin{equation}\label{eq:rowbits}
+                p+t\le(\rho+4\theta)M .
+\end{equation}
+For each column $j$ choose an independent uniform shift $h_j$ on $\log B$ bits. For each row $i$ independently choose a uniform seed $\xi_i$ of length $p$ and a uniform data vector $Y_i$ of length $t$, independently also of the shifts. Split the $n$-bit address into a column $j$ and a row $v$. Return
+\begin{equation}\label{eq:word}
+            X(j,v)=(A_{\xi_i}^{\top}Y_i)_j,\qquad i=v\xor h_j .
+\end{equation}
+This fixes $\nu$ before the cell or the outer circuit is specified. We next show that almost all choices of shifts and seeds make any \emph{fixed} system of independent observations uniform over the remaining data bits.
+
+\subsection{Replacing pivot columns by full rows}\label{sec:columns}
+Fix a full-row-rank binary matrix $F$ of size $q\times D$, where $q\le\rho D$. Mark $q$ of its columns forming a basis of $\F^q$. Move the marks along with the columns of $F$ to their positions in the shifted array. For each destination row the number of marks is a sum of $M$ independent indicators, one per array column. If there are $r_j$ marks in column $j$, the corresponding probability is $r_j/B$, so the mean is $q/B\le\rho M$. An integral load exceeding $R$ exceeds $(\rho+2\theta)M$. The deviation estimate of Section~\ref{sec:rank} and a union bound give
+\begin{equation}\label{eq:shift}
+   \Pr[\text{some row has more than }R\text{ marks}]
+       \le B e^{-8\theta^2 M}.
+\end{equation}
+This uses no independence between destination rows.
+
+Condition on balanced shifts. Let $F_i$ be the $q\times M$ block of coefficients in row $i$, and $P_i$ its submatrix of marked columns. After generating the row, its coefficient block for $FX$ is $F_i A_{\xi_i}^\top$. Before processing row $i$, we require full row rank of the matrix
+\begin{equation}\label{eq:invariant}
+ \underbrace{F_1 A_{\xi_1}^\top,\ldots,F_{i-1} A_{\xi_{i-1}}^\top}_{\text{processed rows}},
+ \quad P_i,\quad
+ \underbrace{P_{i+1},\ldots,P_B}_{\text{marks in later rows}} .
+\end{equation}
+The columns span $\F^q$ at the start by choice of the marks. Remove $P_i$ temporarily and let $W$ be the span of the other columns. The quotient $\F^q/W$ has dimension at most $R$, since adding $P_i$ sufficed to span the whole space. The full block $F_i$ maps onto this quotient. Equivalently, $F_i^\top$ is injective on $W^\perp$. Its image
+\[
+                       V_i=F_i^\top(W^\perp)\ \le\ \F^M
+\]
+is now fixed by the shifts and the preceding seeds. By~\eqref{eq:rank}, with conditional failure probability at most $2^{-M/2^{13u+14}}$, the fresh $A_{\xi_i}$ is injective on $V_i$. Then $A_{\xi_i}F_i^\top$ is injective on $W^\perp$, so $F_i A_{\xi_i}^\top$ fills the quotient. This proves~\eqref{eq:invariant} at the next row.
+
+The use of the \emph{full} block here is essential. For example, take one equation with row coefficients $(1,1)$, mark its first position and write the same bit into both positions. The marked position alone gives rank one. The actual row contribution vanishes.
+
+After the final row, the map $(Y_1,\ldots,Y_B)\mapsto FX$ is onto. Summing the probabilities of a bad shift and of the first failed replacement gives, with $a_0=M/2^{13u+14}$,
+\begin{equation}\label{eq:risk}
+  B(e^{-8\theta^2 M}+2^{-a_0})
+      \le 2^{w+10u+1-a_0}\le 2^{-a_0/2}\le\alpha .
+\end{equation}
+The $23u$ in the error exponent comes from $10u$ bits in the row count and $13u$ in the failure exponent of the row map. More precisely,
+\[
+ \frac{a_0}{2}=\frac{D}{2^{w+10u}2^{13u+15}}
+             \ge\frac{D}{2^{23u+16}n},
+ \qquad \frac{a_0}{2}=2^{n-w-23u-15}\ge 11w+1 .
+\]
+The first inequality uses $2^w<2n$. The second absorbs the union bound over the $B$ rows. No data bit was inspected in this calculation. Every successful choice has exactly $2^{Bt-q}$ data vectors giving any prescribed right-hand side. Hence for all $b\in\F^q$,
+\[
+                     \Pr[FX=b]\ge(1-\alpha)2^{-q}.
+\]
+This covers $q=0$ as well. A cell of codimension $q$ has such a description. Different matrices may have different exceptional seeds, but every probability above refers to the same distribution~\eqref{eq:word}.
+
+\subsection{Circuit cost of one table}\label{sec:lookup}
+Fix \emph{any} values of the shifts, seeds and data, including unsuccessful ones. We construct a circuit computing~\eqref{eq:word} on an address $(j,v)$. It retrieves the shift at $j$, then retrieves the seed and data at $v\xor h_j$, computes the entire selected row, and returns bit $j$. For clarity the two lookups below are charged separately.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small,
+ box/.style={draw=ink,rounded corners=2pt,minimum height=9mm,minimum width=19mm,align=center,fill=ink!3},
+ line/.style={->,draw=muted,line width=.65pt},
+ hit/.style={box,draw=accent,fill=accent!6}]
+ \node (j) at (0,0) {$j$};
+ \node[box] (h) at (1.5,0) {shifts};
+ \node[draw=ink,circle,inner sep=2pt] (x) at (3.55,0) {$\xor$};
+ \node (v) at (3.55,-1.05) {$v$};
+ \node[box] (s) at (5.4,0) {row data};
+ \node[hit] (a) at (8.5,0) {$A_{\xi_i}^\top Y_i$};
+ \node[box] (m) at (11.9,0) {select};
+ \node (o) at (14.05,0) {$X(j,v)$};
+ \draw[line] (j) -- (h);
+ \draw[line] (h) -- node[above] {$h_j$} (x);
+ \draw[line] (v) -- (x);
+ \draw[line] (x) -- node[above] {$i$} (s);
+ \draw[line] (s) -- node[above] {$\xi_i,Y_i$} (a);
+ \draw[line] (a) -- node[above] {$M$ bits} (m);
+ \draw[line] (m) -- (o);
+ \draw[line] (j) -- (0,1.05) -| (m);
+\end{tikzpicture}
+\caption{An inner circuit for a fixed draw. The two tables are hardwired. Both their access costs and the computation of all $M$ bits of one row are included.}
+\label{fig:lookup}
+\end{figure}
+
+\mcstep{A table with $K$ entries of $d$ bits each}
+We adapt Lupanov's grouping of indicators~\cite[\S3]{FM} to two fields of the address. Use $K=M$ or $B$ and set
+\[
+          \ell=n-3w-5,\qquad L_{\rm lo}=2^{2w},\qquad J=\ceil{L_{\rm lo}/\ell}.
+\]
+Here $L_{\rm lo}$ counts the settings of the low address bits.
+Suppose first $K\ge L_{\rm lo}$. The $2w$ low address bits and the remaining high bits have $L_{\rm lo}$ and $K/L_{\rm lo}$ possibilities. Build indicators for both fields by prefix trees. Divide the low indicators into $J$ groups of size at most $\ell$. For each group prepare the \OR{} of every subset. A new subset needs at most one gate by adjoining a single element to a previously computed subset. This preparation is shared across all data bits and high addresses.
+
+For each high address and each output bit, choose the subset in each group on which the bit is one. Combine the $J$ selected signals, mask by the high indicator, and combine the high addresses. Exactly one low indicator and one high indicator are true, which proves the lookup rule. For one output bit the last part costs at most $(K/L_{\rm lo})(J-1+1)+(K/L_{\rm lo}-1)$. The complete cost is at most
+\begin{equation}\label{eq:bank}
+             4(K/L_{\rm lo}+L_{\rm lo})+J2^\ell+d(K/L_{\rm lo})(J+1).
+\end{equation}
+For $K<L_{\rm lo}$ use just one field, with $\ceil{K/\ell}\le J$ groups. Preparation costs at most $4K+J2^\ell$ and combining costs $d(\ceil{K/\ell}-1)\le dK/\ell$. This case occurs for $K=B$ when $w>10u$.
+
+\mcstep{Paying for both lookups}
+For either bank, decoding costs at most $8M/L_{\rm lo}\le\theta D/(8n)$, since $B\le M$, $L_{\rm lo}^2\le M$ and $64n\le\theta BL_{\rm lo}$. Also $J\le3L_{\rm lo}/n$ since $\ell\ge n/2$, and
+\[
+         J2^\ell\le(3/32)2^{-w}D/n\le(3/32)\theta D/n.
+\]
+Thus preparation costs at most $\theta D/(4n)$ per bank. In both regimes the remaining cost is bounded by $dK(1/\ell+2/L_{\rm lo})$.
+
+For the shifts $d=w+10u$ and $K=M$. We have $d(1/\ell+2/L_{\rm lo})\le1$. Including the $d$ exclusive-or gates for the shifted row address costs at most $2M$. For the row data $d=p+t$ and $K=B$. With $\Delta=(3w+5)/n$, the cost in units of $D/n$ is bounded using~\eqref{eq:rowbits} by
+\[
+   (\sigma-\Delta-4\theta)\left(\frac{1}{1-\Delta}+\frac{2n}{L_{\rm lo}}\right)
+   \le \sigma-2\theta .
+\]
+Indeed $\sigma-4\theta\le1$ bounds the first product by $\sigma-4\theta$, and $n/L_{\rm lo}\le 2^{-w}\le\theta$ bounds the second by $2\theta$.
+
+\mcstep{Returning the selected bit}
+The transposed map and column selection cost at most $(2^{7u+50}+6)M$. Adding the $2M$ for shifts still fits in $\theta D/n$, since $2^{7u+50}+8\le2^{9u}$ and $n\le 2^w$. With both preparation costs and the row data this gives at most
+\[
+            \left(\tfrac12\theta+\sigma-2\theta+\theta\right)D/n
+            \le \sigma D/n .
+\]
+The number of gates is integral, so the support is contained in $Y$. Together with~\eqref{eq:rare} and~\eqref{eq:risk} this completes the proof of Theorem~\ref{th:law}.
+
+\subsection{Sharing a lookup across the outputs of a row}\label{sec:wide}
+We now prove~\eqref{eq:wide-rho}. For $\sigma=1$ and $u=w$, put
+\[
+  L=2^w,\qquad v=\ceil{\log w},\qquad W=2^v,\qquad B=L^{11},\qquad M=D/B .
+\]
+Use the sampling rule of~\eqref{eq:word} with $R=\floor{(\rho_*+2/L)M}$. We still have $0<R\le M$ and $M\ge2^{14w+40}$ since $n\ge25w+40$. The argument up to~\eqref{eq:risk} uses only the gap $2M/L$ above the mean load and the rank guarantee at $R$. It therefore applies unchanged for up to $\rho_* D$ observations. We need a cheaper circuit for the row data.
+
+\mcstep{A wide table}
+For $M/2\le d\le M$, any table of $B$ rows of $d$ bits can be read on an $11w$-bit address, all $d$ outputs together, with at most
+\begin{equation}\label{eq:wide-cost}
+        \frac{dB}{n}\left(1+\frac{w+v+10}{n}\right)+\frac{D}{n^2}
+\end{equation}
+gates. We prove this directly, adapting the selector partitions and reuse of gates in Lozhkin's single-output construction~\cite[Lemma~1 and Theorem~5]{Loz}. We first compute a short initial part of each column. Many of the gates used there can also supply the signals needed for the rest of the table. The key is to group occurrences across \emph{all} columns, including repeated columns.
+
+\mcstep{Selecting an input position}
+Use a complete binary tree of height $w$ with one variable at each leaf. At each internal vertex with child values $X,Y$, add two new variables $u_0,u_1$ and compute
+\[
+                       (X\land u_0)\lor(Y\land u_1).
+\]
+The resulting formula $\Phi$ has $P=3L-2$ input positions and $P-1$ gates. The leaves form one class at height zero. At each height $i\ge1$ the left controls form one class and the right controls another. There are $r=2w+1$ classes. Write $i(C)$ for the height of class $C$.
+
+Any chosen position can be selected by assigning one constant to each \emph{other} class, regardless of the values at the remaining positions of its own class. Above the chosen vertex enable only the required direction at each height. This suffices for a leaf. For a control, disable the opposite direction at its height and set all lower variables to one. The selected control then passes to the root (Figure~\ref{fig:selector}).
+
+\begin{figure}[!htbp]
+\centering
+\begin{minipage}[c]{.48\linewidth}\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small,
+ wire/.style={->,muted,semithick},
+ arg/.style={draw=rulegray,fill=ink!3,minimum height=7mm,minimum width=10mm,rounded corners=2pt,text=ink},
+ ctl/.style={arg,draw=accent,fill=accent!8},
+ gate/.style={circle,draw=muted,text=ink,minimum size=7.5mm,inner sep=0pt}]
+ \node[arg] (x) at (0,0) {$X$};
+ \node[ctl] (u) at (1.45,0) {$u_0$};
+ \node[arg] (y) at (3.3,0) {$Y$};
+ \node[ctl] (v) at (4.75,0) {$u_1$};
+ \node[gate] (l) at (.725,1.22) {$\land$};
+ \node[gate] (r) at (4.025,1.22) {$\land$};
+ \node[gate] (o) at (2.375,2.38) {$\lor$};
+ \draw[wire] (x) -- (l);
+ \draw[wire] (u) -- (l);
+ \draw[wire] (y) -- (r);
+ \draw[wire] (v) -- (r);
+ \draw[wire] (l) -- (o);
+ \draw[wire] (r) -- (o);
+ \draw[wire] (o) -- ++(0,.92);
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[c]{.50\linewidth}\centering\small
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+$X$ & $u_0$ & $Y$ & $u_1$ & Output\\
+\midrule
+$X$ & $1$ & $*$ & $0$ & $X$\\
+$*$ & $0$ & $Y$ & $1$ & $Y$\\
+\midrule
+$1$ & $u_0$ & $1$ & $0$ & $u_0$\\
+$1$ & $0$ & $1$ & $u_1$ & $u_1$\\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\caption{One node of $\Phi$. A star allows either value. The first two rows route a child to the parent. The last two select a control itself, with both children set to one by the lower classes.}
+\label{fig:selector}
+\end{figure}
+
+For an integer $x>w$, give each position in class $C$ a segment of $x-i(C)$ consecutive rows. The block length is
+\[
+ F(x)=Px-E,\qquad E=2L\sum_{i=1}^{w}i2^{-i}=4L-2w-4,\qquad \bar e=E/P<1.4 .
+\]
+For each class $C$ and word $u$ of length $x-i(C)$, define an address signal. On every segment of class $C$ it supplies $u$ in order. On any other segment it supplies the constant for $C$ that selects that segment's position. Use the same signals in every block of this type, setting them to zero outside those blocks. There are
+\[
+                 A_x=\sum_C 2^{x-i(C)}<3\cdot2^x
+\]
+labels $(C,u)$. For any block and column, one copy of $\Phi$ now suffices. At each position connect the signal labelled by its class and the desired word on its segment. Each row selects exactly the required bit.
+
+\mcstep{Two parts of the address range}
+Put
+\[
+ \ell_1=n-2w-v-6,\qquad \ell_2=\ell_1-2w,\qquad
+ \ell_3=\ell_1+w,\qquad \ell_2>w .
+\]
+Use $q$ initial blocks of length $U=F(\ell_1)+F(\ell_2)$ followed by $m$ blocks of length $V=F(\ell_3)$, where
+\[
+ q=\floor{\frac{B}{WU}},\qquad
+ m=\ceil{\frac{B-qU}{V}},\qquad \gamma=\frac{qU}{B}\le\frac1W .
+\]
+Pad the last block with zeroes when choosing the words. In each initial block use the first $F(\ell_1)$ rows for signals $X_{C,u}$ and the next $F(\ell_2)$ rows for signals $Y_{C,t}$. At each position of $\Phi$ use one gate $X_{C,u}\xor Y_{C,t}$ with the two required words. The two signals have disjoint supports. Mask the output of $\Phi$ by the block indicator, so the $T=dqP$ input \XOR{} gates can take any values on the later blocks.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,
+ box/.style={draw=muted,line width=.45pt},
+ lab/.style={font=\small\sffamily\bfseries,text=ink},
+ txt/.style={text=ink}, leftlab/.style={anchor=east,text=ink}]
+ \node[lab] at (3.5,2.94) {$q$ initial blocks of length $U$};
+ \node[lab] at (11,2.94) {$m$ later blocks of length $V$};
+ \foreach \x in {0,4}{
+   \draw[box,fill=ink!7] (\x,1.97) rectangle ++(1.7,.67);
+   \draw[box,fill=ink!15] (\x+1.7,1.97) rectangle ++(1.3,.67);
+   \node[txt] at (\x+.85,2.30) {$F(\ell_1)$};
+   \node[txt] at (\x+2.35,2.30) {$F(\ell_2)$};
+ }
+ \node at (3.5,2.30) {$\cdots$};
+ \draw[box,fill=accent!10] (7,1.97) rectangle (10.45,2.64);
+ \node[txt] at (8.725,2.30) {$F(\ell_3)$};
+ \node at (10.95,2.30) {$\cdots$};
+ \draw[box,fill=accent!10] (11.45,1.97) rectangle (15,2.64);
+ \node[txt] at (12.975,2.30) {$F(\ell_3)$};
+ \fill[white] (14.5,1.98) rectangle (14.99,2.63);
+ \draw[box,dashed] (14.5,1.97) -- (14.5,2.64);
+ \node[txt] at (14.75,2.30) {$0$};
+ \node[leftlab] at (4.2,1.28) {Rows in one block};
+ \node[lab] at (7.07,1.28) {Initial};
+ \node[lab] at (12.56,1.28) {Later};
+ \draw[box,fill=ink!7] (4.4,.37) rectangle (7.45,1);
+ \draw[box,fill=ink!15] (7.45,.37) rectangle (9.75,1);
+ \draw[box,fill=accent!10] (10.1,.37) rectangle (15,1);
+ \node at (5.925,.68) {$F(\ell_1)$};
+ \node at (8.6,.68) {$F(\ell_2)$};
+ \node at (12.55,.68) {$F(\ell_3)$};
+ \foreach \y/\name/\a/\b/\c in {-.02/{X\xor H}/{X}/0/{H},-.60/{Y\xor Z}/0/{Y}/{Z},-1.30/{(X\xor H)\xor(Y\xor Z)}/{X}/{Y}/{H\xor Z}}{
+   \node[leftlab] at (4.2,\y) {$\name$};
+   \node at (5.925,\y) {$\a$};
+   \node at (8.6,\y) {$\b$};
+   \node at (12.55,\y) {$\c$};
+ }
+ \draw[rulegray] (0,-.93) -- (15,-.93);
+\end{tikzpicture}
+\caption{Reusing a paired \XOR{} gate. The top strip shows the address range schematically, with possible zero padding at the end. Below, $X,Y,H,Z$ denote the four signals in one assigned pair. Within each later segment, $H$ supplies the prefix and $Z$ the $w$-bit suffix.}
+\label{fig:blocks}
+\end{figure}
+
+\mcstep{Reusing the input gates}
+A label of the later blocks has the form $(C',u't')$ with a prefix of length $\ell_1-i(C')$ and a suffix of length $w$. Split its signal as $H_{C',u'}\xor Z_{C',t'}$. The first signal supplies the prefix and all selection constants, with zeroes in the suffix positions. The second supplies only the suffix, with zeroes elsewhere. Both vanish on the initial blocks.
+
+Group the $T$ input gates by their left label $(C,u)$ across all initial blocks and all columns. Divide each group into batches of $L$, dropping the incomplete batch from consideration. There are at least $T/L-A_{\ell_1}$ full batches. Since $U\le 2Pn\le12n^2$ and $B/(WU)\ge2$,
+\[
+ T\ge\frac{dBP}{2WU}\ge\frac{D}{8Wn},
+ \qquad 2L A_{\ell_1}<6L2^{\ell_1}=\frac{6D}{64LW}<\frac{D}{8Wn}.
+\]
+Thus we can assign a different full batch to each of the $A_{\ell_1}$ new prefix labels $(C',u')$. Index its gates by the $L$ suffixes $t'$. In the gate indexed by $t'$ make the replacements
+\[
+ X_{C,u}\ \longmapsto\ X_{C,u}\xor H_{C',u'},\qquad
+ Y_{C,t}\ \longmapsto\ Y_{C,t}\xor Z_{C',t'} .
+\]
+Figure~\ref{fig:blocks} shows both uses of the same gate. The left replacement is shared throughout the batch. Prepare each right replacement once per old right label, new class and suffix. Leave unassigned gates unchanged. On the initial blocks all old values are preserved. On the later blocks these same gates now supply every required label. Connect them to a copy of $\Phi$ for each later block and column, mask by the block indicator and take the \OR{} of the masked results in each column. All replacements are functions of the address alone, computed before the paired \XOR{} gates.
+
+\mcstep{Counting all gates}
+A prefix decoder computes all row indicators in fewer than $2B$ gates. For each class and each of $X,Y,H,Z$, take masks for the word positions and for the constant part. The suffix has no constant part. Including block indicators we need at most $r(3n+w+3)+q+m\le2B$ masks. Each is a union of at most $B$ rows, so $B^3$ gates cover the decoder and masks. For a fixed class, generate all words by adjoining one position mask by \XOR{} to a shorter subset, starting with the constant part. The following costs count each prepared signal at most once.
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Signals & Gate bound beyond the masks\\
+\midrule
+$X,Y$ & $A_{\ell_1}+A_{\ell_2}$\\
+$H,Z$ & $A_{\ell_1}+rL$\\
+Modified left inputs & $A_{\ell_1}$\\
+Modified right inputs & $A_{\ell_2}rL$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Their sum is below $16\cdot2^{\ell_1}$ since $A_{\ell_2}<3\cdot2^{\ell_1}/L^2$, $r\le L$ and $rL\le2^{\ell_1}$.
+
+Each initial block per column costs $P$ paired \XOR{} gates. Every block per column needs $P-1$ formula gates and one mask gate. Add $q+m-1$ gates per column for the final \OR. Put $x_0=w+v+6+\bar e$ and $x_1=x_0+2w$, so $U=2P(n-x_1)$ and $V=P(n-x_0)$. The total beyond preparation is
+\[
+\begin{aligned}
+ &d\big((2P+1)q+(P+1)m-1\big)\\
+ &\qquad\le \frac{dB}{n}\left(1+\frac1P\right)
+ \left(\frac{\gamma}{1-x_1/n}+\frac{1-\gamma}{1-x_0/n}\right)+d(P+1).
+\end{aligned}
+\]
+The last term covers rounding up $m$. We have $v\le w/16$ and $w^2/n\le(\log n+1)^2/n\le129^2/2^{128}<2^{-110}$. Thus $x_1\le4w$, $n/P\le1/2$ and for $0\le x\le4w$,
+\[
+ \frac{1+1/P}{1-x/n}
+ =1+\frac1n\left(x+\frac nP+\frac{(x+n/P)x}{n-x}\right)
+ \le1+\frac{x+0.51}{n}.
+\]
+Indeed the last fraction in parentheses is below $20w^2/(n-4w)<0.01$.
+
+\mcstep{Where the loss $w+v+10$ comes from}
+The prefix length starts at $\ell_1=n-2w-v-6$. This gives the factor $1/(64L^2W)$ in $2^{\ell_1}/D$ needed to supply the batches. Each batch recovers $w$ bits through its $L=2^w$ suffixes, so the later blocks lose $n-\ell_3=w+v+6$ per position before the height correction. The initial blocks lose $2w$ more, but occupy only a fraction $\gamma\le1/W\le1/w$ of the rows. The weighted loss is therefore bounded by
+\[
+  x_0+2w\gamma+0.51
+     \le w+v+6+\underbrace{\bar e}_{<1.4}
+          +\underbrace{2w\gamma}_{\le2}+0.51 < w+v+10 .
+\]
+The $0.51$ covers $n/P$ and the remainder in the preceding fraction. The three costs outside this estimate are the masks and decoder, the prepared signals and the rounding of $m$. In fact $35w+3\le n$ gives $B^3\le D/(8n^2)$, and
+\[
+ 16\cdot2^{\ell_1}\le\frac{D}{4Wn^2},\qquad d(P+1)\le\frac{6D}{n^{10}}.
+\]
+Together these three costs are below $D/n^2$, proving~\eqref{eq:wide-cost}.
+
+\mcstep{Fitting the entire inner circuit}
+Take $d=p+t$ from Lemma~\ref{lem:rank}, padding by zero columns to $M/2$ if necessary. Since $p+t\le(\rho_*+4/L)M$, even after padding we have $dB\le D(1-(w+v+12)/n)$. In units of $D/n$ the lookup cost is at most
+\[
+ \left(1-\frac{w+v+12}{n}\right)\left(1+\frac{w+v+10}{n}\right)+\frac1n
+       \le1-\frac1n .
+\]
+A decoder for the $M$ columns, $11w$ unions of indicators and the address shift cost at most $(11w+3)M$ gates. Including the transposed map and column selection adds at most $(2^{7w+50}+6)M$. Their sum is bounded by $2^{7w+51}M=2^{51}D/L^4\le D/n^2$. Thus every draw gives a table of inner size at most $\floor{D/n}$. This proves~\eqref{eq:wide-rho} and completes the proof of Theorem~\ref{th:main}.
+
+\Needspace{10\baselineskip}
+\section{Consequences for small binary circuits}\label{sec:consequences}
+Here $N$ is arbitrary. We first give a common argument for counting and lower bounds, then apply it to the tree of Section~\ref{sec:tree}.
+
+\subsection{An extension of the gate-elimination framework of Golovnev et al.}\label{sec:splitting}
+A restriction records which original inputs reach a child. A simplification can change the representation of the computation as long as it preserves every answer on those inputs.
+
+\mcstep{States and splits}
+Fix a Boolean test $T$ on $N$ bits. A state consists of an injection $\iota:\{0,1\}^d\to\{0,1\}^N$ and a description $P$ of a computation on $d$ free bits, possibly with auxiliary data. We require
+\begin{equation}\label{eq:state}
+                  P(z)=T(\iota(z))\qquad\text{for every }z\in\{0,1\}^d.
+\end{equation}
+Initially $\iota$ is the identity. The state has a nonnegative price $\mu$. Simplifying a state keeps $\iota$ fixed, preserves~\eqref{eq:state} and does not increase $\mu$.
+
+Fix a family of permitted splits. A split of width $1\le k\le d$ uses $2^k$ injections $\rho_b:\{0,1\}^{d-k}\to\{0,1\}^d$, indexed by $b\in\{0,1\}^k$, whose images partition the current cube. Child $b$ has injection $\iota\circ\rho_b$ and computes $P\circ\rho_b$. Call the image of any composition of permitted restrictions from the root a \emph{source} of length $N-d$, where $d$ is the number of free bits left. Its uniform mass is $2^{d-N}$.
+
+At every reachable state the rule either finishes by permitted splits of total width at most $K_0$ on each path, with constant answers at the leaves, or makes a charged split. In a charged split the child prices satisfy $\mu_b\le\mu-a_b$ for a vector $v=(a_b)_b$ in a fixed finite nonempty family $\mathcal V$, with $a_b>0$. Write $k_v$ for the width of $v$ and $K=\max_v k_v$. We take $K,K_0$ constant. For $x\ge1$ put
+\[
+ Q(x)=\max_{v\in\mathcal V}\left(\sum_b x^{-a_b}\right)^{1/k_v},
+ \qquad
+ \beta_{\rm w}=\min_{v\in\mathcal V}\frac{\max_b a_b}{k_v}.
+\]
+
+\begin{theorem}[Splitting on restricted inputs]\label{th:splitting}
+Let $\mu_{\rm in}$ bound the initial price. On a uniform input let $J$ be the sum of the widths of the charged splits and $J_{\rm tot}$ the sum over all splits, including the finishing ones. Thus $J_{\rm tot}=N-d$ at a leaf with $d$ free bits. For every $x\ge1$,
+\begin{equation}\label{eq:splitweight}
+ \E_U\left(\frac{2}{Q(x)}\right)^J\le x^{\mu_{\rm in}},\qquad
+ \#\{\text{constant leaves}\}\le 2^{K_0}x^{\mu_{\rm in}}\max\{1,Q(x)\}^N.
+\end{equation}
+If generating a state, its children and any final answers takes time polynomial in the original input size, the tree gives a polynomial-space \#SAT algorithm with polynomial work per leaf on average.
+
+For $0\le r\le N$ integral put $m=(r+1-K_0)_+$. If $T$ is nonconstant on every source of length at most $r$, then $\mu_{\rm in}\ge\beta_{\rm w}m$. If a Boolean $f$ satisfies $|\E_S(-1)^f|\le\gamma$ on every such source $S$, then
+\begin{equation}\label{eq:splitcorr}
+ \left|\E_U(-1)^{f+T}\right|
+ \le\gamma+\Pr_U[J_{\rm tot}>r]\le\gamma+x^{\mu_{\rm in}}\bigl(Q(x)/2\bigr)^m.
+\end{equation}
+\end{theorem}
+\begin{proof}
+Give a state weight $x^\mu Q(x)^d$. At a charged split the sum of child weights divided by the parent weight is at most $Q(x)^{-k_v}\sum_b x^{-a_b}\le1$. Stop just before the final uncharged restrictions. A stopped state of length $j$ has weight at least $Q(x)^{N-j}$ and mass $2^{-j}$. Summing weights and dividing by $Q(x)^N$ gives
+\[
+  \sum_{\text{stopped states}}Q(x)^{-j}
+     =\E_U\left(\frac{2}{Q(x)}\right)^J\le x^{\mu_{\rm in}}.
+\]
+Each summand is at least $\max\{1,Q(x)\}^{-N}$. A stopped state produces at most $2^{K_0}$ leaves since each has relative mass at least $2^{-K_0}$. A leaf with $d$ free bits contributes $2^d$ satisfying assignments if it accepts and zero otherwise. Traverse the tree in depth-first order. Its depth is at most $N$ and every internal node has at least two children.
+
+Since $J\le J_{\rm tot}\le J+K_0$, the event $J_{\rm tot}>r$ forces $J\ge m$. If $T$ is nonconstant on all the specified sources, every path has $J_{\rm tot}>r$. Following a largest $a_b$ at every charged split spends at least $\beta_{\rm w}J$, proving the price bound. For correlation, average on the leaves of length at most $r$, where $T$ is constant. The remaining leaves contribute at most their mass. Since $Q(x)\le2$, the moment bound gives~\eqref{eq:splitcorr}.
+\end{proof}
+
+\mcstep{The GKST framework as a special case}
+Consider a splitting rule of~\cite[Definition~3.1]{GKST}, with circuit class $\Omega$, substitutions $\mathcal S$ and measure $\mu$. As there, assume closure under substitution and normalization, and count a block of $k$ successive substitutions as width $k$. Use the normalized residual circuit as $P$ and keep its measure. For a substitution $z_i\leftarrow h(z_{\ne i})\xor b$, the map $\rho_b$ inserts this bit in position $i$. Deleting that coordinate recovers the free bits, and the two images partition the cube. A block restoring $k$ coordinates works the same way, with the $k$ answer bits indexing the $2^k$ maps. Retain all free coordinates in $\iota$ even if normalization removes their last use in $P$. Substitution gives~\eqref{eq:state} by composition, and normalization preserves it. A substitution that trivializes the output on its branches is a finishing step, with its width counted in $K_0$. Thus the original sources, widths and splitting vectors are unchanged, including for nonlinear substitutions.
+
+The splitting number $\tau(v)$ of GKST is the solution of $\sum_b\tau(v)^{-a_b}=1$. Taking $x=\max_v\tau(v)$ gives $Q(x)=1$ and recovers their counting bound up to the constant for finishing. Taking $K_0\le K$ gives their disperser bound $\mu_{\rm in}\ge\beta_{\rm w}(r-K+1)$. Both statements apply to every initial circuit, so one can minimize its measure as in~\cite[Theorem~4]{GKST}.
+
+\mcstep{From splitting vectors to a depth bound}
+Define the minimum average and minimum individual saving per bit by
+\[
+ \beta_{\rm a}=\min_v\frac{\sum_b a_b}{k_v2^{k_v}},\qquad
+ \beta_{\rm m}=\min_v\frac{\min_b a_b}{k_v},\qquad
+ \Delta=\beta_{\rm a}-\beta_{\rm m}.
+\]
+For $m>0$ and $\Delta>0$, Theorem~\ref{th:splitting} gives
+\begin{equation}\label{eq:splittail}
+ \Pr_U[J_{\rm tot}>r]\le
+ \exp\left(-\frac{(\beta_{\rm a}m-\mu_{\rm in})_+^2}{2mK(2^K-1)\Delta^2}\right).
+\end{equation}
+Indeed, take $x=e^\lambda$ with $\lambda\ge0$. For a vector of width $k$ put $q=2^k$. Subject to $a_b\ge k\beta_{\rm m}$ and $\sum_b a_b\ge qk\beta_{\rm a}$, the sum $\sum_b e^{-\lambda a_b}$ is largest when one entry takes all the excess $qk\Delta$ above the common minimum. To see this, reduce the sum of the entries to equality and maximize the convex function on the resulting simplex at a vertex. Thus, for $u=\lambda k\Delta$,
+\[
+ \ln\left(q^{-1}\sum_b e^{-\lambda a_b}\right)
+ \le -\lambda k\beta_{\rm a}+F_q(u),\qquad
+ F_q(u)=u+\ln\frac{q-1+e^{-qu}}q .
+\]
+We have $F_q(0)=F_q'(0)=0$ and $F_q''(u)=q^2p(1-p)\le q-1$, since $p=e^{-qu}/(q-1+e^{-qu})\le1/q\le1/2$. Divide by $k$ and maximize over the vectors to obtain
+\[
+ \ln(Q(e^\lambda)/2)\le-\lambda\beta_{\rm a}
+             +\tfrac12\lambda^2 K(2^K-1)\Delta^2.
+\]
+Substitute $\lambda=(\beta_{\rm a}m-\mu_{\rm in})_+/(mK(2^K-1)\Delta^2)$ in~\eqref{eq:splitcorr} to get~\eqref{eq:splittail}. If $\Delta=0$, every $a_b\ge k_v\beta_{\rm a}$, so $J_{\rm tot}>r$ is impossible for $\mu_{\rm in}<\beta_{\rm a}m$. For $K_0=1$ we have $m=r$. The factor $K(2^K-1)$ is at most the factor $(2^K-1)^2$ of~\cite[Theorem~4]{GKST}. Our $\gamma$ is the absolute signed bias, twice the deviation of the acceptance probability from $1/2$.
+
+\subsection{Affine plans, counting and comparison}\label{sec:affine-count}
+\mcstep{An XOR with a single-use input}
+Take all affine substitutions. Choose an affine bijection $\iota$ from the free cube onto the current cell and evaluate the plan of Section~\ref{sec:plans} at $X=\iota(z)$. Each nonconstant affine question becomes a substitution of width one by solving for a free bit with nonzero coefficient. The permitted sources of length $j$ are precisely the affine cells of codimension $j$, by elimination on independent equations.
+
+Suppose the stored source $y=\ell(X)$ has just one reader, the gate $y\xor Z$. Fixing a fresh coordinate for its output can give a nonaffine set of original inputs, as when $Z=x_1x_2$ and $y,x_1,x_2$ are independent bits. Folding $y$ into the gate stores $Z\xor\ell(X)$ at price six in place of $6+1$. Every reader gets exactly the same value at each $X$ on the cell. Even when $Z$ is nonlinear, $\iota$ is unchanged. This implements the saving sought in~\cite[Remark~2 and Section~6, question~2]{GKST} while keeping the sources affine.
+
+\mcstep{Charging the two questions separately}
+At ordinary states use the price of the plan. At the middle node of Figure~\ref{fig:two} retain the restricted computation, the prescribed next question and the price $\mu_0$ just before asking $x$. Give this state price $\mu_0-9$. The computation still satisfies~\eqref{eq:state} and the only next action is to ask $y$. Its two children have ordinary prices at most $\mu_0-15$ and $\mu_0-21$, so the intermediate price is nonnegative and the second split saves at least $6,12$. The first split now saves $9,9$ even if the instructions alone saved only eight on the branch $x=1$.
+
+Consequently the construction of Section~\ref{sec:questions} has, up to exchanging children,
+\begin{equation}\label{eq:planvectors}
+ \mathcal V=\{(6,12),(8,10),(9,9)\},\qquad
+ K=K_0=1,\qquad \mu_{\rm in}=6N+g.
+\end{equation}
+The uncharged bit reads a final affine output. Each split has width one, so $J_{\rm tot}$ is the depth $L$ of Theorem~\ref{th:tree}. We have $\beta_{\rm w}=\beta_{\rm a}=9$ and $\beta_{\rm m}=6$. Thus~\eqref{eq:splittail} gives exactly~\eqref{eq:tail}. If $T$ is nonconstant on every affine cell of dimension $k$, Theorem~\ref{th:splitting} with $r=N-k$ also gives $6N+g\ge9(N-k)$.
+
+\mcstep{Counting the cells}
+Let $\varphi=(1+\sqrt5)/2$ and set
+\begin{equation}\label{eq:leafrate}
+ F(N,g)=\min_{1\le t\le\varphi} t^{g/6}(1+t^{-1})^N .
+\end{equation}
+\begin{corollary}[Affine partition and \#SAT]\label{cor:leaves}
+A $\B$ circuit of size $g<3N$ admits a partition into at most
+\[
+                2F(N,g)\le 2^{\,1+N-(3N-g)^2/(30N)}
+\]
+affine cells on each of which its output is constant. Listing the cells with their answers and counting the satisfying inputs take polynomial space and time $\poly(N)F(N,g)$.
+\end{corollary}
+\begin{proof}
+For $x\ge1$ the largest sum $x^{-a_0}+x^{-a_1}$ in~\eqref{eq:planvectors} comes from $(6,12)$, since $x^d+x^{-d}$ increases with $d\ge0$. Put $x=t^{1/6}$. Then $Q(x)=t^{-1}+t^{-2}\ge1$ for $1\le t\le\varphi$. By~\eqref{eq:splitweight} the number of constant leaves is at most
+\[
+             2t^{(6N+g)/6}(t^{-1}+t^{-2})^N
+               =2t^{g/6}(1+t^{-1})^N .
+\]
+The tree is independent of $t$, so we may minimize. The algorithm follows by the polynomial work per node in Section~\ref{sec:tree}.
+
+Write $p=g/(6N)$ and let $H_2(p)=-p\log p-(1-p)\log(1-p)$ denote binary entropy, with $0\log 0=0$. The derivative of $\ln(t^p(1+t^{-1}))$ with respect to $\ln t$ is $p-1/(1+t)$. The minimum is at $\varphi$ for $p\le\varphi^{-2}$ and at $(1-p)/p$ otherwise. Hence
+\begin{equation}\label{eq:entropy}
+ \frac{\log F(N,g)}N=
+ \begin{cases}
+ (1+p)\log\varphi,&0\le p\le\varphi^{-2},\\
+ H_2(p),&\varphi^{-2}\le p<1/2 .
+ \end{cases}
+\end{equation}
+On the second interval, $H_2''(p)\le-4/\ln 2$ gives $H_2(p)\le1-2(1/2-p)^2/\ln 2$. On the first interval the line lies below $1-\tfrac65(1/2-p)^2$ by concavity of this quadratic and comparison at the endpoints. At zero use $\varphi^{10}=55\varphi+34<128$, and at $\varphi^{-2}$ the line meets the entropy curve. This proves the claimed uniform bound.
+\end{proof}
+
+For example, at $g=5N/2$ the exponent per input in~\eqref{eq:entropy} is $H_2(5/12)\approx0.979869$.
+
+\mcstep{Comparison with MOD~3 of affine forms}
+Since the cells are described in the original coordinates, we can also compare the circuit with a specification of a different kind. Suppose the specification tests whether the sum of $m$ prescribed affine bits is congruent to $r$ modulo three. The forms may repeat or be linearly dependent. Such specifications include the ordinary residue tests of~\cite{MOD}.
+
+On a cell, use free binary coordinates $z$ and write each bit as $a_i\cdot z+c_i$ over $\F$. Viewed in $\mathbb F_3$, that bit equals
+\[
+      b_i(z)=\frac{1-(-1)^{c_i}\chi_{a_i}(z)}2,\qquad
+      \chi_a(z)=(-1)^{a\cdot z}.
+\]
+The required indicator is $1-(\sum_i b_i(z)-r)^2$ over $\mathbb F_3$. After subtracting the answer of the cell we have at most $O((m+1)^2)$ characters since $\chi_a\chi_b=\chi_{a+b}$. On a cell of dimension $d$ the character Gram matrix is $2^d I$ over $\mathbb F_3$, hence nonsingular. Collecting equal terms tests equality on the whole cell. If equality fails, fixing one free bit at a time while retaining a nonzero expression supplies a differing input. By Corollary~\ref{cor:leaves}, for $g<3N$ the comparison takes polynomial space and time $\poly(N+m)F(N,g)$.
+
+\subsection{Correlation with affine extractors}\label{sec:correlation}
+Write $\operatorname{corr}(f,T)=|\E_U(-1)^{f+T}|$. Suppose $|\E_S(-1)^f|\le\gamma$ under the uniform measure on each affine cell $S$ of dimension at least $k$, where $1\le k<N$. At a leaf of depth at most $N-k$, the cell has dimension at least $k$ and $T$ is constant. Averaging over these leaves and bounding the contribution of the others by~\eqref{eq:tail} gives, for every $g$-gate circuit $T$,
+\begin{equation}\label{eq:corr}
+ \operatorname{corr}(f,T)
+ \le\gamma+\exp\left(-\frac{(3N-g-9k)_+^2}{18(N-k)}\right).
+\end{equation}
+
+\needspace{10\baselineskip}
+\begin{corollary}[Correlation for circuits of size almost $3N$]\label{cor:corr}
+For fixed $0<\eps\le3$ and $0<\eta<1$ there are polynomial-time computable Boolean families $f_{\eps,N}$ and $h_{\eta,N}$ and a constant $C_\eta>0$ such that, for all sufficiently large $N$ and every $\B$ circuit $T$ of size $g$,
+\[
+\begin{aligned}
+ g\le(3-\eps)N &\quad\Longrightarrow\quad
+ \operatorname{corr}(f_{\eps,N},T)\le 2^{-\Omega_\eps(N)},\\[3pt]
+ g\le 3N-\frac{C_\eta N}{\log N} &\quad\Longrightarrow\quad
+ \operatorname{corr}(h_{\eta,N},T)\le 2^{-\Omega_\eta(N^{1-\eta})}.
+\end{aligned}
+\]
+\end{corollary}
+\begin{proof}
+A bit of an affine extractor with error $\delta_{\rm ext}$ on cells of dimension $k$ has $|\Pr_S[f=1]-1/2|\le\delta_{\rm ext}$ on each such cell. Every larger cell partitions into translates of a $k$-dimensional subspace, so we may take $\gamma=2\delta_{\rm ext}$ in~\eqref{eq:corr}. Whenever $3N-g\ge18k$, the exponential term there is at most $\exp(-(3N-g)^2/(72N))$.
+
+For the first bound choose a rational $0<a<\eps/18$. Use the first extractor in~\cite[Theorem~4]{CK} at a fixed entropy rate below $a$. It works at $k=\ceil{aN}$ with $\delta_{\rm ext}=2^{-\Omega_a(N)}$. For large $N$ we have $18k\le\eps N$, giving an additional error of at most $e^{-\eps^2N/72}$.
+
+For the second bound apply Li and Zhong~\cite[Theorem~1.3]{LZ} with $h=1$. They give at least $\floor{N^{1-\eta}}$ output bits. Use the affine tampering map $x\mapsto x+e_1$ given by translation by the first unit vector. It has no fixed point. Project their two joint distributions onto the first bit of the original extractor output. Statistical distance cannot increase, and the comparison bit is uniform. Thus $h_{\eta,N}$ can be taken to be that first output bit, with $k=\ceil{c_\eta N/\log N}$ and $\delta_{\rm ext}=2^{-N^{1-\eta}}$ for a constant $c_\eta>0$. Choose $C_\eta>18c_\eta$. For large $N$ the size bound gives $3N-g\ge18k$. Since $N/\log^2 N$ dominates $N^{1-\eta}$, the additional error $\exp(-C_\eta^2N/(72\log^2 N))$ suffices.
+\end{proof}
+
+\mcstep{A comparison using rectangles}
+McGuire, Schlesinger and Williams~\cite{MSW} bound correlation beyond $3N$ gates under a different hypothesis. We use the Lean theorem \texttt{averageCase\_gaussian} and the order of quantifiers in \texttt{AverageCaseBound}. Put
+\[
+  \Lambda=1+\frac{\pi}{3\arccos((1+2\sqrt2)/4)}>4.5624 .
+\]
+For the numerical inequality, take $x=3.14159/(3\cdot3.5624)$. Then $\cos x\le1-x^2/2+x^4/24<(1+2\cdot1.414213)/4$.
+
+Fix $0<\eps<\Lambda$. A rectangle is a Cartesian product across an arbitrary bipartition of the input coordinates. The cited theorem gives a constant $\gamma>0$ with the following property. Suppose $\log K_N=o(N)$ and a Boolean family $F_N$ has density within $b_N$ of $1/2$ on every rectangle with both sides of cardinality at least $K_N$. For all sufficiently large $N$, each circuit of size at most $(\Lambda-\eps)N$ then has agreement at most $1/2+b_N+e^{-\gamma N}$ with $F_N$. This holds for either choice of the accepting bit. Their size counts positive-arity gates, so it covers our model with free constants.
+
+In fact there is a fixed $\delta>0$ for which the same conclusion holds uniformly at all sufficiently large lengths whenever $\log K_N\le\delta N$. Otherwise, for each $j\ge1$ choose a violating length $N_j>N_{j-1}$, starting with $N_0=0$, and witnesses with $\log K_{N_j}\le N_j/j$. Fill in every other length with $F_N=0$, $K_N=1$ and $b_N=1/2$. This gives one family with $\log K_N=o(N)$ contradicting the theorem. The uniform choice of $\gamma$ before the family is essential here.
+
+Choose a rational $0<q<\min\{\delta,1\}$ and put $k=\ceil{qN}$, $K_N=2^k$. For a sufficiently small rational $0<c<q/3$, Li~\cite[Theorem~1.6]{Li} gives an explicit sumset extractor on two independent sources of min-entropy at least $k$, with error $b_N=2^{-\floor{cN}}$ and at least $k-2\floor{cN}-10$ output bits. Indeed we choose $c$ below the constant $b_q$ in that theorem, so $2^{-b_qN}\le b_N\le1/4$ for large $N$. A uniform point of a rectangle is the sum over $\F$ of independent uniform points on its sides padded with zeroes. The first output bit therefore gives the required $F_N$. Applying the agreement bound to both accepting bits yields
+\[
+   \operatorname{corr}(F_N,T)\le 2b_N+2e^{-\gamma N}=2^{-\Omega_\eps(N)} .
+\]
+In comparison,~\eqref{eq:corr} applies directly to any function with the stated bias on affine cells.
+
+\subsection{Generators for affine partitions and circuits}\label{sec:generators}
+A generator \emph{fools} a Boolean test $f$ with error $\gamma$ if its output $Z$ on a uniform seed satisfies $|\Pr[f(Z)=1]-U(f=1)|\le\gamma$. An explicit generator runs in time $\poly(N)$.
+
+\mcstep{From rank to cell probabilities}
+Fix an integer $u\ge40$, put $\theta=2^{-u}$ and round $N$ up to a power of two $M<2N$. For sufficiently large $N$ and any integer $0\le R\le N$, apply Lemma~\ref{lem:rank}. On independent uniform strings $\xi\in\F^p$ and $y\in\F^t$, output
+\[
+ Z=(A_\xi^\top y)|_{[N]},\qquad
+ p+t\le R+2\theta M\le R+4\theta N.
+\]
+The polynomial-time choice in the lemma gives an explicit generator. The other choice gives a nonuniform $\B$ circuit with $O_u(N)$ gates for all outputs together.
+
+Set $\zeta=2^{-M/2^{13u+14}}$. Consider a fixed cell $S$ of codimension $r\le R$. Write its $r$ independent equations as $Bx=c$ and pad $B$ with zero columns to obtain $\widetilde B$ of width $M$. By~\eqref{eq:rank}, with probability at least $1-\zeta$ over $\xi$, the map $A_\xi$ is injective on the row space of $\widetilde B$. For each such $\xi$ the matrix $\widetilde B A_\xi^\top$ has rank $r$, so $\Pr_y[\widetilde B A_\xi^\top y=c]=2^{-r}$. Hence $\Pr[Z\in S]\ge(1-\zeta)U(S)$.
+
+Let $\mathcal P$ be a partition of the cube into affine cells and let $\tau_R(\mathcal P)$ be the total uniform mass of cells of codimension greater than $R$. If $f$ is constant on each cell, summing the lower bounds for the cells of codimension at most $R$ with answer $b$ gives
+\[
+ \Pr[f(Z)=b]\ge (1-\zeta)\bigl(U(f=b)-\tau_R(\mathcal P)\bigr).
+\]
+The exceptional seeds may depend on the cell. We sum probabilities over disjoint cells, so the loss from these seeds is at most $\zeta$ in total. Using both $b=0$ and $b=1$ gives
+\begin{equation}\label{eq:fool}
+ \bigl|\Pr[f(Z)=1]-U(f=1)\bigr|\le\zeta+\tau_R(\mathcal P).
+\end{equation}
+
+\needspace{11\baselineskip}
+\begin{corollary}[Affine partitions and parity decision trees]\label{cor:partitions}
+Fix $0<\eta<1$. For all sufficiently large $N$ and every integer $1\le m\le 2^{(1-\eta)N}$, an explicit generator with at most $\log m+\eta N$ seed bits fools every Boolean function constant on the cells of some partition into at most $m$ affine cells, with error $2^{-\Omega_\eta(N)}$. In particular it fools all parity decision trees with at most $m$ leaves.
+\end{corollary}
+\begin{proof}
+Choose $u$ with $8\theta\le\eta$ and take $R=\floor{\log m}+\floor{4\theta N}$. Then $R+4\theta N\le\log m+\eta N\le N$. Each cell of codimension greater than $R$ has uniform mass at most $2^{-R-1}$, so
+\[
+ \tau_R(\mathcal P)\le m\,2^{-R-1}\le 2^{-\floor{4\theta N}}.
+\]
+Apply~\eqref{eq:fool}. In a parity decision tree each nonempty leaf is the solution set of the affine equations along its path. This holds even for adaptive queries and linearly dependent equations.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{th:prg}]
+Fix a rational $\lambda$ strictly between $(1/9-\eta/2)\eps$ and $(1/9-\eta/4)\eps$. Set $R=N-\floor{\lambda N}$ and choose $u$ with $\theta\le\eta\eps/16$. For $\eta\eps N\ge4$ the seed length is at most
+\[
+ R+4\theta N\le N-\lambda N+1+\eta\eps N/4
+ \le N-(1/9-\eta)\eps N.
+\]
+For a circuit with $g\le(3-\eps)N$ gates take the partition of Theorem~\ref{th:tree}. Each query increases the codimension by one. Since $9R-6N-g\ge2\eta\eps N$, equation~\eqref{eq:tail} gives
+\[
+ \tau_R(\mathcal P)=\Pr_U[L>R]\le\exp(-2\eta^2\eps^2N/9).
+\]
+For a parity decision tree with at most $2^{(1-\eps/9)N}$ leaves, $\tau_R(\mathcal P)\le 2^{(1-\eps/9)N-R-1}\le 2^{-\eta\eps N/4}$. The same choice of $R$ and $u$ thus works in~\eqref{eq:fool} for both classes.
+\end{proof}
+
+For any fixed $0<\delta<1$, applying Theorem~\ref{th:prg} with $\min\{\eps,9\delta\}$ in place of $\eps$ covers both $(3-\eps)N$ gates and $2^{(1-\delta)N}$ leaves. In particular, $\eps=0.51$ gives the generator requested in~\cite[full version, Section~8]{HL} for $2.49N$ gates.
+
+\mcstep{What follows from known linear condensers}
+The argument for~\eqref{eq:fool} works for any family of linear maps on $N$ bits that preserves rank on each fixed subspace of dimension at most $R$ with failure probability at most $\zeta$. Cheraghchi~\cite[Theorem~9]{Che} made the lossless condenser of Guruswami, Umans and Vadhan~\cite{GUV} linear for every fixed seed. We use the binary case of Cheraghchi and Indyk~\cite[Definition~6, Theorem~12 and Corollary~38]{CI}.
+
+Fix a rational $a>0$, $1\le R\le N$ and error $0<\omega<1/2$. Over $\F$ their maps $A_\xi:\F^N\to\F^t$ have $p=O_a(\log(NR/\omega))$ seed bits and $t\le p+(1+a)R$. For a subspace $V$ of dimension $r\le R$, let $X$ be uniform on $V$ and $\xi$ an independent uniform seed. Definition~6 applies to every set of size at most $2^R$, in particular to $V$. Thus the law of $(\xi,A_\xi X)$ is within statistical distance $\omega$ of a distribution giving each point mass at most $2^{-p-r}$. Suppose a fraction $q$ of seeds lose rank on $V$. The union of $\{\xi\}\times A_\xi V$ over these seeds contains at most $q2^{p+r-1}$ points. It has probability $q$ under the actual law and at most $q/2$ under the comparison law. Thus $q\le2\omega$.
+
+For $1\le m\le 2^N$ and an integer $1\le j\le N$, choose
+\[
+ R=\min\{N,\ceil{\log m}+j\},\qquad \omega=2^{-j-2}.
+\]
+In a partition into at most $m$ affine cells, $\tau_R$ is zero if $R=N$ and otherwise at most $m2^{-R-1}\le2^{-j-1}$. By~\eqref{eq:fool} with $\zeta=2\omega$, the generator $A_\xi^\top y$ has error at most $2^{-j}$ and seed length
+\[
+                    p+t\le (1+a)\log m+O_a(\log N+j).
+\]
+Evaluation on basis vectors gives the matrix in polynomial time. Taking $a<\eta/3$ and $j=\floor{cN}$ for a sufficiently small rational $c>0$ recovers Corollary~\ref{cor:partitions}. For Theorem~\ref{th:prg} take $R$ as in its proof and take $a<\eta\eps/8$. Choosing $c$ small enough gives $2p\le\eta\eps N/8$ for large $N$, so $p+t\le R+\eta\eps N/4$ as required. The linear gate count for all outputs uses the circuit version of Lemma~\ref{lem:rank}. Its explicit dependence on $u$ also lets us take $u=w$ in Section~\ref{sec:law}.
+
+\section{Expected size at very small error}\label{sec:accurate}
+We now bias some answers in the affine tree. The bias increases the mean saving per question. Its cost is the change in probability of reaching a short path. We choose it using the rarity of the positive tables. This section uses Theorem~\ref{th:law} and a separate local argument in Appendix~\ref{app:biased}. The proof of Theorem~\ref{th:main} and the constructions of Section~\ref{sec:consequences} are independent of that argument.
+
+Write $Y_a=\{X:\MC_a(X)=1\}$ and $s_\sigma=\floor{\sigma D/n}$. Given $0<\sigma\le1$ and $\tau\ge\sigma$, a test must accept $Y_{s_\sigma}$ and reject the complement of $Y_{s_\tau}$. It can answer arbitrarily in between. In particular any circuit deciding $\MC_s$ for $s_\sigma\le s\le s_\tau$ solves this promise problem.
+
+\needspace{22\baselineskip}
+\begin{theorem}\label{th:accurate}
+Let $n\ge 2^{128}$, $D=2^n$, $\ell=\log n$ and $w=\ceil{\ell}$. For any row of the table, a randomized test for the corresponding promise with error at most $\eps\le2^{-\lambda D}$ on each promised input satisfies
+\begin{equation}\label{eq:accurate}
+         \E G>cD,\qquad \Pr[G\le cD]\le 2^{\lambda D}\eps .
+\end{equation}
+\begin{center}
+\begin{tabular}{@{}cccc@{}}
+ \toprule
+ $\sigma$ & $\tau$ & $\lambda$ & $c$\\
+ \midrule
+ $0.9996728$ & $0.99967281$ & $0.00032719$ & $3.00313243$\\
+ $0.99974778$ & $0.99974779$ & $0.00025221$ & $3.00306199$\\
+ $0.99935$ & $0.999351$ & $0.000649$ & $3.00274145$\\
+ $1$ & $1$ & $(\ell-9)/n$ & $3+0.3243\sqrt{\ell/n}$\\
+ \bottomrule
+\end{tabular}
+\end{center}
+In the last row the asymptotic bound is
+\begin{equation}\label{eq:endpoint}
+ \E G\ \ge\ \left(3+\left(\frac{2\sqrt{2\ln2}}{7}-o(1)\right)
+                        \sqrt{\frac{\log n}{n}}\right)D .
+\end{equation}
+More generally, for $\sigma=\tau=1$ and $t=w/n$,~\eqref{eq:accurate} holds at per-input error $\eps\le2^{-\lambda D}$ throughout the range
+\begin{equation}\label{eq:tradeoff}
+ (32t)^2\le\lambda\le\frac{\ell-9}{n},\qquad
+ c=3+0.33635\sqrt{\lambda}-10.7t.
+\end{equation}
+\end{theorem}
+
+All rows include exact decision. The first applies also to MCSP with the threshold supplied as part of the input, by fixing that input. For comparison with~\cite[Theorem~1]{Kav}, put $r=\ceil{D/4002603}$. Since $0.000649D<(2601-1/2)r$, the third row gives $\Pr[G\le3.00274145D]\le2^{-r/2-8}$ at error $2^{-2601r-8}$.
+
+\subsection{Bias and the cost of a path}\label{sec:tilt}
+A question with bias $y$ gives probability $(1+y)/2$ to a preferred answer chosen before the toss. We compare this law with fair answers on the same adaptive tree. Its mean log likelihood ratio per question, in bits, is
+\begin{equation}\label{eq:tilt-entropy}
+ I(y)=\frac{(1+y)\ln(1+y)+(1-y)\ln(1-y)}{2\ln 2}.
+\end{equation}
+We will use
+\begin{equation}\label{eq:entropy-upper}
+ I(y)\ln2=\sum_{j\ge1}\frac{y^{2j}}{2j(2j-1)}
+       \le\frac{y^2}{2}+\frac{y^4}{12(1-y^2)}\qquad (0\le y<1).
+\end{equation}
+This follows by integrating the series for $\tfrac12\ln((1+y)/(1-y))$.
+
+Fix the parameters
+\begin{equation}\label{eq:tilt}
+\begin{aligned}
+ 0<z\le 0.03,\qquad p&=\frac{1+z}{2},\qquad
+ \kappa=1+\frac1p,\qquad \beta=\frac{2z}{7+3z},\\
+ a&=\frac{3-\beta/p}{p},\qquad d=a+3+\beta .
+\end{aligned}
+\end{equation}
+In the proof, $a$ is the price of an independent affine name, $\kappa\beta$ the additional price of a private gate and $d$ the target saving per question. Three comparisons determine the parameters. A private product on a name needs $ap+(\kappa-1)\beta\ge3$. The ordinary-reader case in Section~\ref{app:ordinary} needs $z\ge(1+(2+\kappa)p)\beta$. Two private readers in Section~\ref{app:sums} need $(\kappa-1)p\ge1$. All three hold with equality. Table~\ref{tab:margins} in Appendix~\ref{app:biased} records the corresponding local margins.
+
+\begin{lemma}[Biased split]\label{lem:biased}
+For a fixed $g$-gate circuit $T$ on $D$ bits there is a nonnegative price $\mu_T(S)$ of its restriction to each affine cell $S$. The full cube has price at most $aD+g$. When the price is at most $100$, exact evaluation takes at most $102$ further affine questions. At greater price there is a step of $j\in\{1,2\}$ nonconstant affine questions, possibly adaptive, with biases at most $8z/5$. Let $S'$ be the resulting cell and $Z$ the log likelihood ratio of the answers in this step relative to fair answers. Then, under the chosen law,
+\begin{equation}\label{eq:biased}
+   \E\big[\mu_T(S)-\mu_T(S')\big]\ge d\,\E j,\qquad
+   \E Z\le I(z)\,\E j .
+\end{equation}
+\end{lemma}
+
+The second inequality allows a larger bias on the second question of a step when the first is fair. Only the steps in Sections~\ref{app:private} and~\ref{app:sums} use this freedom. We prove the lemma in Appendix~\ref{app:biased}.
+
+\begin{lemma}[Transfer with a bias]\label{lem:tilted}
+Let $n,w,D$ be as in Theorem~\ref{th:accurate}, $1/2\le\sigma\le1$ and $\tau\ge\sigma$. Suppose
+\begin{equation}\label{eq:tilt-margin}
+      U(Y_{s_\tau})\le2^{-\lambda D},\qquad
+      \lambda-\sigma I(z)\ge\frac{1}{n^2}.
+\end{equation}
+At per-input error $\eps\le2^{-\lambda D}$ on the promise above,~\eqref{eq:accurate} holds with
+\begin{equation}\label{eq:tilt-rate}
+ c=d\sigma-a-\frac{30w+140}{n}.
+ \qquad\text{For $\sigma=1$ we may take }\quad
+ c=3+\beta-\frac{10.7w}{n}.
+\end{equation}
+\end{lemma}
+\begin{proof}
+Use Theorem~\ref{th:law} at the lower threshold with $u=w$. Write $\rho'=\rho$ for $\sigma<1$ and use $\rho'=\rho_*$ from~\eqref{eq:wide-rho} for $\sigma=1$. Then $\sigma-(3w+13)/n\le\rho'\le\sigma$, $H=\floor{\rho'D}\ge2$, and the distribution $\nu$ on $Y_{s_\sigma}$ satisfies $\nu(S)\ge U(S)/2$ on all cells of codimension at most $H$. Here $\alpha\le1/2$ follows from $2^w<2n$ and $D\ge 2^{39}n^{24}$.
+
+For each draw $T$, start at the full cube and take steps of Lemma~\ref{lem:biased} while fewer than $H-1$ questions have been asked and the price exceeds $100$. There are at most $H$ questions in total, since a step asks at most two. Call a stop \emph{early} if the depth is less than $H-1$.
+
+\mcstep{Early stopping under fair answers}
+For fixed $T$, the fair probability of a stopping cell is its uniform mass. If an early cell contains any accepted word, at least a $2^{-102}$ fraction of it is accepted, by the short exact tree of Lemma~\ref{lem:biased}. Otherwise the cell is entirely rejected and its $\nu$-mass is at least half its uniform mass. We apply the codimension bound to the stopping cell itself, before the additional $102$ questions. Write $\pi_0$ and $\pi_z$ for the probabilities of early stopping under the fair and biased laws, respectively, both averaged over $T$. By disjointness and the inputwise error bound,
+\[
+ \begin{aligned}
+ \pi_0 &\le \E_T\!\left[2^{102}U(T=1)+2\nu(T=0)\right]\\
+   &\le 2^{102}(U(Y_{s_\tau})+\eps)+2\eps
+     \le 2^{104-\lambda D}.
+ \end{aligned}
+\]
+This is where the proof uses the upper threshold. All accepted words in the gap have already been counted in $Y_{s_\tau}$.
+
+\needspace{17\baselineskip}
+\mcstep{Changing the measure}
+We compare probabilities of early stopping as in~\cite[\S4]{Kav}, allowing the bias to vary within a step. Keep the same law for $T$ and use the same questions and stopping rule under both measures. Pad stopped paths with zero steps to obtain $H$ steps. Let $\mathcal F_{i-1}$ contain $T$ and the answers before step $i$. For its length $j_i$ and log likelihood ratio $Z_i$ put
+\[
+ X_i=Z_i-I(z)j_i,\qquad
+ M_i=X_i-\E[X_i\mid\mathcal F_{i-1}].
+\]
+Both $Z_i$ and $j_i$ vanish on padded steps. Under the biased measure the conditional mean of $X_i$ is nonpositive by~\eqref{eq:biased}. Each answer contributes $\log(1+y)$ or $\log(1-y)$ to $Z_i$ with $y\le8z/5\le0.048$. Its absolute value is below $1/8$, so $|X_i|\le1/2$. The $M_i$ are pairwise uncorrelated by conditional expectation, with $\E M_i^2\le\E X_i^2\le1/4$. The log likelihood ratio of a stopped path is $\sum_i Z_i$. Since $\sum_i j_i\le H\le\sigma D$, Chebyshev's inequality gives
+\[
+ \Pr\!\left[\sum_i Z_i>\sigma D I(z)+D^{2/3}\right]
+ \le\Pr\!\left[\sum_i M_i>D^{2/3}\right]\le\frac{H}{4D^{4/3}} .
+\]
+On all other paths we may multiply the fair probability by at most $2^{\sigma D I(z)+D^{2/3}}$. Thus
+\[
+ \pi_z\le 2^{\sigma D I(z)+D^{2/3}}\pi_0+\frac{H}{4D^{4/3}}
+   \le 2^{104+D^{2/3}-D/n^2}+\frac{1}{4D^{1/3}}
+   \le D^{-1/3}.
+\]
+Indeed $D^{1/3}\ge 2n^2$, making the first exponent at most $104-D^{2/3}\le -1-n/3$.
+
+\mcstep{Summing the price decreases}
+Sum the first inequality of~\eqref{eq:biased} conditionally at successive steps and average over $T$. Every path without an early stop asks at least $H-1$ questions. Nonnegativity of the final price gives
+\[
+ a+\frac{\E G}{D}\ge d\,\frac{H-1}{D}(1-\pi_z)
+                  \ge d\left(\rho'-\frac2D-D^{-1/3}\right).
+\]
+Since $d<9$ by~\eqref{eq:tilt} and $2/D+D^{-1/3}\le0.01/n$, the loss relative to $d\sigma-a$ is less than $(30w+140)/n$. For $\sigma=1$ it is at most $9(w+v+16.01)/n<10.7w/n$ since $v\le w/16$ and $w\ge128$. This proves both mean bounds. If the event $G\le cD$ had probability greater than $2^{\lambda D}\eps$, conditioning on it would keep the draw independent of the input and give per-input error at most $2^{-\lambda D}$. The conditional mean would violate the bound just proved.
+\end{proof}
+
+\needspace{20\baselineskip}
+\subsection{Choosing the bias}\label{sec:choosebias}
+\begin{proof}[Proof of Theorem~\ref{th:accurate}]
+By~\eqref{eq:rare}, since $s_\tau\ge n+2$,
+\[
+ U(Y_{s_\tau})\le 2^{-\left(1-\tau+\tau(\ell-9)/n\right)D}.
+\]
+This gives the first inequality of~\eqref{eq:tilt-margin} in every row and throughout~\eqref{eq:tradeoff}.
+
+\mcstep{Fixed densities}
+For the first three rows take $\lambda=1-\tau$. To check the second inequality of~\eqref{eq:tilt-margin} we use the rational number
+\[
+  L_9=2\sum_{j=0}^{9}\frac{3^{-2j-1}}{2j+1}<\ln2 ,
+\]
+obtained by truncating the series for $2\operatorname{arctanh}(1/3)$. In the third column we bound $I(z)$ above by $(z^2/2+z^4/(12(1-z^2)))/L_9$ from~\eqref{eq:entropy-upper}, using the full rational sum. The coarser estimate $0.6931$ would lose the margins in the first two rows.
+\begin{center}
+\begin{tabular}{@{}cccc@{}}
+ \toprule
+ $\sigma$ & $z$ & $\lambda-\sigma I(z)$ & $d\sigma-a$\\
+ \midrule
+ $0.9996728$ & $0.021300135$ & $>2.83\cdot10^{-11}$ & $>3.003132439$\\
+ $0.99974778$ & $0.0187$ & $>1.09\cdot10^{-8}$ & $>3.003061994$\\
+ $0.99935$ & $0.03$ & $>1.11\cdot10^{-7}$ & $>3.002741454$\\
+ \bottomrule
+\end{tabular}
+\end{center}
+All three margins exceed $1/n^2$, and $(30w+140)/n<10^{-9}$ since $w\le n/2^{110}$. Lemma~\ref{lem:tilted} gives the stated bounds.
+
+\mcstep{Varying the error at $\floor{D/n}$}
+Let $\sigma=1$ and $t=w/n$. The rest of the argument works for any $\tau\ge1$ with $U(Y_{s_\tau})\le2^{-\lambda D}$. For $(32t)^2\le\lambda\le(\ell-9)/n$ take
+\[
+        h=\lambda^2/2+2/n^2,\qquad z=\sqrt{2(\ln2)(\lambda-h)} .
+\]
+Since $w^2/n<2^{-110}$, we have $(32t)^2<0.12/n$. Also $h/\lambda\le t/2+2/(32w)^2<128^{-2}$ and $0<z^2<2t$, so $z<0.03$ and $3z<10^{-4}$. By~\eqref{eq:entropy-upper},
+\[
+ I(z)\le\lambda-h+\frac{(\ln2)(\lambda-h)^2}{3(1-z^2)}
+       \le\lambda-h+\frac{\lambda^2}{2}<\lambda-\frac1{n^2}.
+\]
+Using $L_9>0.6931$ now suffices for the gain
+\[
+ \frac{\beta}{\sqrt{\lambda}}
+   =\frac{2\sqrt{2(\ln2)(1-h/\lambda)}}{7+3z}
+   >\frac{2\sqrt{2\cdot0.6931\,(1-128^{-2})}}{7.0001}>0.33635 .
+\]
+This proves~\eqref{eq:tradeoff}. At $\lambda=(\ell-9)/n$ we have $\lambda\ge(119/128)\ell/n$ and $10.7w/\sqrt{n\ell}<11\cdot2^{-55}$. Since $0.33635\sqrt{119/128}-11\cdot2^{-55}>0.3243$, we get the last row. Using $\beta$ before rounding gives~\eqref{eq:endpoint}, as $\lambda/(\ell/n)\to1$, $h/\lambda\to0$ and $w/n=o(\sqrt{\ell/n})$.
+\end{proof}
+
+\clearpage
+\subsection{Thresholds above \texorpdfstring{$D/n$}{D/n}}\label{sec:above}
+A more careful count lets us keep the distribution for $\sigma=1$ and increase the threshold on the negative side. This changes neither the inner construction nor the biased split.
+
+\begin{corollary}\label{cor:above}
+Let $n,w,D$ be as in Theorem~\ref{th:main} and $\ell=\log n$. Require acceptance up to inner size $\floor{D/n}$ and rejection above
+\[
+                        S=\floor{\frac{D}{n-\ell+2}} .
+\]
+This includes MCSP at every fixed threshold in the interval. At success probability at least $1/2+2^{-D/n^{25}-1}$ on every promised input,~\eqref{eq:main} holds. At error $\eps\le2^{-\lambda D}$ on each such input,~\eqref{eq:accurate} holds with the coefficient in~\eqref{eq:tradeoff} for $(32w/n)^2\le\lambda\le 0.12/n$. In particular, we can take
+\[
+ \begin{array}{@{}cc@{}}
+ \toprule
+ \lambda & c\\
+ \midrule
+ 1024(w/n)^2 & 3+0.063w/n\\
+ 16384(w/n)^2 & 3+32.35w/n\\
+ 0.12/n & 3+0.1165/\sqrt n\\
+ \bottomrule
+ \end{array}
+\]
+\end{corollary}
+
+\begin{proof}
+For counting we allow a free output sign. Choose one minimum circuit per table in this model, and absorb other signs into the binary masks. Each reachable gate is an \XOR{} or an \AND{} with signed arguments, giving five types for an ordered pair. Unary gates and repeated arguments can be eliminated. No two gates compute the same function up to sign, since one could use the earlier result.
+
+Use the stack description of~\cite[Section~2]{FM}, including their observation on interchanging arguments. At $k$ gates the $2^k$ choices of argument orders give distinct programs. Indeed, the program reconstructs the ordered circuit, numbering gates permanently in completion order. Equal programs would give an automorphism of the underlying circuit fixing inputs and preserving signed operations. This fixes each gate by its function and then fixes each argument order, since its parents are distinct.
+
+There are at most $4^k$ tree shapes. Before the $j$th leaf at most $j-1$ gates are complete, since each earlier leaf pushes one value and each operation reduces the stack size by one. Only completed gates can be referenced. Counting the final sign and dividing by $2^k$ gives
+\[
+ |Y_S|\le 2\sum_{k=0}^S 10^k\prod_{j=1}^{k+1}(n+2+j-1)
+           \le4\cdot10^S(S+n+2)! .
+\]
+By $\ln S!\le S\ln S-S+1+\ln S$ and $S+n+2\le D$,
+\[
+ \log |Y_S|\le S\big(\log S+\log(10/e)\big)+2n^2
+             \le S(n-\ell+1.88)\le D-0.12D/n .
+\]
+Here $\log(10/e)<1.8795$ follows from $e>2.718$ and $(10/2.718)^{2000}<2^{3759}$. Also $\log S\le n-\ell+4w/n$, and both $4w/n$ and $2n^2/S$ are below $10^{-4}$.
+
+Take $\nu$ for $\sigma=1,u=w$. The proof of Lemma~\ref{lem:transfer} only uses acceptance on its support and rejection outside $Y_S$, with $U(Y_S)\le\alpha^2$. Thus the proof of~\eqref{eq:main} applies. For the second claim take $\tau=n/(n-\ell+2)$. The count gives the required rarity throughout the smaller range of $\lambda$, so the proof of~\eqref{eq:tradeoff} applies. Indeed $32\cdot0.33635-10.7>0.063$ and $128\cdot0.33635-10.7>32.35$. At the upper endpoint use $0.33635\sqrt{0.12}-11\cdot2^{-55}>0.1165$.
+\end{proof}
+
+\clearpage
+\appendix
+\section{Proof of the biased split}\label{app:biased}
+We prove Lemma~\ref{lem:biased} for the full range in~\eqref{eq:tilt}. We use the bounds
+\[
+  \tfrac12<p\le\tfrac{103}{200},\quad
+  2.94<\kappa<3,\quad 0<\beta\le\tfrac6{709}<0.0085,\quad
+  5.79<a<6,\quad d<9 .
+\]
+This construction minimizes the price of computing $T$ on each cell and is existential. The tree in Theorem~\ref{th:tree} uses explicit simplifications.
+
+Unless stated otherwise, a question is fair. Favoring an answer means giving it probability $p$. For a single question either choice gives $\E Z\le I(z)$. We check this bound per expected question separately in the two cases with a second question. A step saving $a+3$ before corrections needs a further gain of $\beta$ on average.
+
+\subsection{Affine names and marked gates}\label{app:price}
+A plan starts with names $V$ for affine forms on $S$. A list $\mathcal R$ of true affine equations in these names has independent left sides over $\F$, each of weight at most three. Other dependencies are allowed. The price for this part is
+\[
+  a(|V|-|\mathcal R|)+|\mathcal R| .
+\]
+Each name denotes its specified form, regardless of which equations we record. The equations let us count a named sum of two other names at cost one.
+
+After the names we use an acyclic graph of signed \AND{} and \XOR{} gates. Ordinary gates have two stored parents and cost one. A private gate uses one stored parent and an arbitrary affine form on $S$ and costs $a+\kappa\beta$. Only its output is available. Copies, complements and constants are free. In intermediate graphs we may leave gates unused or insert constant arguments while retaining the type of the gate.
+
+Count reads with multiplicity, including the output and, for names, one read per equation containing the name. A private form itself reads no names. Let $r_A$ be the number of reads of a signal $A$. Say it \emph{branches} if $r_A\ge2$.
+
+\begin{center}\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lp{.78\linewidth}@{}}
+\toprule
+Term & Meaning in this appendix\\
+\midrule
+Mark & Mark every ordinary \AND. Mark an ordinary \XOR{} precisely when both parents are marked and have one read each. All other signals are unmarked.\\
+Continuation & A mark continues from a singly read parent to the ordinary \XOR{} it feeds when the other parent is also marked and singly read.\\
+Chain & A path of singly read ordinary \XOR{} gates. A change of mark can propagate along the path.\\
+Discount & Subtract $\beta$ for a marked signal with at least two reads.\\
+Surcharge & Add $\beta$ for a marked signal whose only read is in a branching private \XOR.\\
+Unit & One unit of correction is $\beta$ of the price. Saving a whole ordinary gate before corrections is worth $1/\beta$ units.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Equivalently, for each marked $A$ add $\beta c(A)$ to the price, where
+\[
+ c(A)=\begin{cases}
+ -1 & r_A\ge2,\\
+ +1 & r_A=1\text{ and its reader is a branching private \XOR},\\
+  0 & \text{otherwise}.
+ \end{cases}
+\]
+Put $c(A)=0$ for unmarked signals. Rule~\ref{rule:propagate} explains how a change of mark affects the sum of corrections.
+
+The initial plan, naming the inputs and using no private gates, has no positive corrections, hence price at most $aD+g$. The price dominates $(1-\beta)$ times the number of names and gates, since $|\mathcal R|\le |V|$.
+
+Let $\mu_T(S)$ be the minimum price over all plans correct on $S$. This minimum exists even for irrational $\beta$. Given the price $W$ of one feasible plan, it suffices to consider at most $W/(1-\beta)$ names and gates. Up to renumbering there are finitely many such graphs, affine forms on $S$ and independent lists of rows. Break ties by minimizing the number of ordinary \XOR{} gates. At price at most $100$ there are fewer than $101$ names and gates together. Reading every name and private form, skipping fixed questions, suffices for exact evaluation. This proves the first two assertions of the lemma.
+
+We will construct feasible plans on the child cells. All comparisons count the same original graph on both sides of a question. Equalities only need to hold on the relevant child. The pointwise replacement rule of Section~\ref{sec:tree} applies also to signed wires, and we give every new name its actual affine value. Taking a minimum after the step can only improve its saving.
+
+\subsection{Changes in the correction}\label{app:changes}
+In local calculations count an increase in $\sum c(A)$ as a \emph{loss} in units of $\beta$. A base saving $s$ with loss at most $b$ gives a total saving of at least $s-b\beta$. We count the premium $\kappa\beta$ of each private gate in these units, so replacing it by a fresh name gains $\kappa$ units. For successive edits we always count reads and marks in the graph immediately before the edit.
+
+\editrule{propagate}{Propagation along sums.}
+With fixed reads, toggling one mark changes the sum by at most one. A change propagates only along a unique read into an ordinary \XOR. In that case the current vertex has zero correction. At a branching vertex propagation stops. Thus at most one nonzero term changes at the end of the chain.
+
+\editrule{detach}{Changing one read.}
+Replacing one input occurrence by a constant changes the correction by at most two in absolute value. For a marked supplier with two reads we lose its discount and may activate one chain on the remaining read. The removed occurrence was already ineligible to transmit a mark. At one read the only effect is on that read or its chain. Above two reads the branching status persists. For an unmarked supplier the only additional possibility is that a private \XOR{} ceases to branch, removing at most one surcharge at its parent. The inverse operation obeys the same bound.
+
+\editrule{redirect}{Deletion and redirection.}
+Removing an ordinary gate and making its readers see a constant costs at most five units, at most two per detached argument and one for the gate and its continuation. The per-argument bound is Rule~\ref{rule:detach}. Detaching a name costs zero. Moving all reads from one supplier to another costs at most four units before detaching inputs. For one read this is two single-edge changes. For two or more reads none of the moved occurrences can transmit a mark before or after the move. Only the two suppliers can change branching status, each affecting at most two units including any old or new sole read.
+
+\editrule{rewrite}{Local rewrites.}
+Changing the type of an ordinary gate costs at most one unit for the mark change. Deleting one gate and rewriting up to two others, even with both input wires changed, costs at most $8+2(8+1)=26$ units. As $26\beta<1$, any such rewrite saving one whole gate is an improvement when the replacements are available before use.
+
+\editrule{fix}{Fixing an argument.}
+Let $A$ be an ordinary gate on a name $x$ and another signal $Z$. Upon fixing $x$, a blocking answer makes $A$ constant. Otherwise supply $Z$ with the appropriate sign to every reader. For $r_A\ge1$ the following are upper bounds for the loss, before simplifying the readers.
+\begin{center}
+\begin{tabular}{@{}lccc@{}}
+ \toprule
+ Second argument & Blocking \AND & Passing \AND & Removing \XOR\\
+ \midrule
+ Name or constant & 1 & 1 & 0\\
+ Gate with one read & 1 & 2 & 1\\
+ Gate with several reads & 3 & 1 & 0\\
+ \bottomrule
+\end{tabular}
+\end{center}
+For a block, a sole read of $Z$ into an \AND{} carries no charge. Multiple reads can cost two on disconnection. For a pass, a branching $Z$ stays branching. A singly read marked $Z$ replacing an \AND{} inherits exactly the role of that \AND, including any continuation of its mark. An unmarked $Z$ may be a private \XOR{} that starts branching, costing one in addition to the loss for $A$. An ordinary \XOR{} on $x$ is unmarked, leaving at most one unit for the newly transmitted mark or the surcharge. A dead gate can simply be deleted with at most two units for disconnecting $Z$.
+
+\editrule{private}{Products with only private readers.}
+Suppose the $k\ge1$ readers of an \AND{} $A$ are all private. A block gains another $\kappa k$ units. First feed the constant to these readers, then replace each of them by a name or constant. They were unmarked. At $k=1$ the mark of $A$ has no discount or continuation through an ordinary \XOR. On a pass the number of reads of $Z$ is unchanged. The net gains on the two answers are therefore at least $\kappa-2,0$, or $\kappa,0$ for a name $Z$.
+
+At $k\ge2$ they are at least $\kappa k-3,-2$. Even if the second argument has changed between branches, the mean gain for a fair question or either choice of the preferred answer is at least $(1-p)(2\kappa-3)-2p>0$. When the same row of Rule~\ref{rule:fix} applies on both sides, the two losses sum to at most four, giving a sum of gains at least $\kappa k-4$.
+
+\subsection{Consequences of minimality}\label{app:min}
+Discard dead gates, constant and unary operations, and later copies of equal signals up to sign. Rules~\ref{rule:redirect} and~\ref{rule:rewrite} pay for each deletion. A private result equal to its private literal can become a name, saving $\kappa$ units at a cost of at most two for detachment. Names are nonconstant and distinct up to sign. Indeed, substituting a constant for one name or identifying two names reduces the rank of the equations by at most one. After discarding any dependent row the saving is at least $a-(a-1)=1$ and marks are unchanged. Every equation has weight three, since a shorter one would let us eliminate a name together with its defining row.
+
+An ordinary \XOR{} of names could be replaced by a new name and one defining equation at price one. Its unmarked status would be unchanged, contradicting the tie break. A private \XOR{} on a name could be replaced by a name at lower price. Neither occurs.
+
+Assume $\mu_T(S)>100$. The output cannot be affine. A name with no reads can be dropped, and a name used only in one row can be dropped with that row for a saving of one. If its only read is an ordinary gate, fold the name into that gate. This saves at least $1-(\kappa+1)\beta$. We pay $\kappa$ units for the private premium and at most one for the old \AND{} mark or the possible surcharge at the parent of a new private \XOR. Folding an \AND{} with a single private reader, or with a single ordinary \XOR{} reader on another name, saves at least $1-\kappa\beta$ since its mark has no discount or continuation. Thus every name has at least two reads unless its only reader is private.
+
+\mcstep{Questions about names}
+On fixing $x$ we can remove it for $a$ and save one for each equation containing it. Deleting its column leaves row rank unchanged. Otherwise a combination of rows would fix the varying $x$. Eliminate each shortened row with a name it defines, substituting a literal or constant in all other rows and gates. This cannot increase row widths and leaves the remaining rows independent. The same argument applies to two names independent on $S$ when both are fixed, counting a shared equation only once. We can postpone eliminating shortened rows until all gate changes are complete. A separate name used only in its own row can first be dropped with that row. Name substitutions never transmit marks.
+
+\mcstep{An ordinary sum on a name}
+In a minimum plan removing $A=x\xor Z$ after fixing $x$ costs no correction. Moreover, if $Z$ is marked with a single read and $A$ branches, we gain one unit. By Rule~\ref{rule:fix} only the case $r_Z=1$ needs work. A private \XOR{} for $Z$ would allow us to put $x$ into its private form and remove $A$. A marked $Z$ inherits the discount when $A$ branches. Otherwise, a new positive correction could only arise along a chain of singly read ordinary \XOR{} gates from $A$ to a branching private \XOR. In the original plan we could bypass $A$, transmit $Z$ with the correct sign and add $x$ to that last private form. Each intermediate sum on the chain changes by $x$ and has no other use. The change cancels at the private gate. Removing one gate in this way contradicts minimality.
+
+We can make several such bypasses first if the other parents lie outside the list of gates reading $x$. There are no direct edges between the sums removed this way, and forwarding an argument never decreases its number of reads. A new sole-read chain to a private \XOR{} would lift to a chain in the old graph by reinserting skipped sums. A bypass into multiple readers breaks such a chain. The no-loss bound therefore holds successively.
+
+\mcstep{Guide to the cases}
+Follow the left column of Figure~\ref{fig:biasedcases} until a test succeeds. From the second row on, $\Pi=xy$ is the first ordinary product in the minimum plan. With two reads of each argument, $J_x,J_y$ denote their other reads. The detailed cases choose which argument to call $x$ before asking a question. The rule for a constant output in Section~\ref{app:start} takes precedence throughout.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small,
+ test/.style={draw=muted,fill=ink!3,rounded corners=2pt,text width=5.20cm,align=center,inner sep=5pt,minimum height=1.02cm,text=ink},
+ act/.style={draw=accent,fill=accent!4,rounded corners=2pt,text width=7.20cm,align=left,inner sep=5pt,minimum height=1.02cm},
+ link/.style={draw=muted,->,semithick},
+ ans/.style={font=\footnotesize\sffamily,text=muted}]
+ \node[test] (a) at (0,0) {A name feeds a private product or has at least four reads};
+ \node[act] (aa) at (8,0) {\textbf{\ref{app:start}}\quad Favor a block at a private product. With no such reader, ask the name fairly.};
+ \node[test] (b) at (0,-1.62) {One argument of $\Pi$ has three reads};
+ \node[act] (bb) at (8,-1.62) {\textbf{\ref{app:three}}\quad Ask that argument fairly.};
+ \node[test] (c) at (0,-3.24) {$J_x=J_y$, or one of them reads $\Pi$};
+ \node[act] (cc) at (8,-3.24) {\textbf{\ref{app:overlap}}\quad Use a fair question about a line or an argument of $\Pi$.};
+ \node[test] (d) at (0,-4.86) {An ordinary gate reads $\Pi$};
+ \node[act] (dd) at (8,-4.86) {\textbf{\ref{app:ordinary}}\quad Favor a block of $\Pi$. Use a fair question in the specified deletion and path cases.};
+ \node[test] (e) at (0,-6.48) {A private product reads $\Pi$};
+ \node[act] (ee) at (8,-6.48) {\textbf{\ref{app:private}}\quad Ask $x$ fairly. Only on a pass, ask $y$ with probability $p_8$ of blocking the private product.};
+ \node[test] (f) at (0,-8.32) {Only private sums read $\Pi$};
+ \node[act] (ff) at (8,-8.32) {\textbf{\ref{app:sums}}\quad Usually fair. We may favor a block of $J_x$ in (iii). A second question, if needed, uses block probability~$p_9$.};
+ \foreach \x/\y in {a/b,b/c,c/d,d/e,e/f}
+   \draw[link] (\x) -- node[ans,right] {no} (\y);
+ \foreach \x/\y in {a/aa,b/bb,c/cc,d/dd,e/ee}
+   \draw[link] (\x) -- node[ans,above] {yes} (\y);
+ \draw[link] (f) -- (ff);
+\end{tikzpicture}
+\caption{Choosing a step. A favored answer has probability $p=(1+z)/2$. The second questions may use $p_8=(1+8z/5)/2$ or $p_9=(1+5z/4)/2$.}
+\label{fig:biasedcases}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}p{.46\linewidth}l@{}}
+\toprule
+Local comparison & Lower bound on the margin\\
+\midrule
+\ref{app:start}. A private product reads a name
+ & $ap+(\kappa-1)\beta-3=0$\\
+\ref{app:ordinary}. Ordinary reader, full allowance $(2+\kappa)p$
+ & $z-(1+(2+\kappa)p)\beta=0$\\
+\ref{app:ordinary}. Common reader, $m\ge1$
+ & $((2+\kappa)p-3p)\beta=\beta$\\
+\ref{app:private}. Fair question, then $p_8$ on a pass
+ & $\tfrac12(a(p_8-p)-5\beta)>0$\\
+\ref{app:sums}. Extra question at a private product
+ & $a(p_9-p)-2\beta>0$\\
+\ref{app:sums}(iii). Two private readers of $J_x$
+ & $2\bigl(p(\kappa-1)-1\bigr)\beta=0$\\
+\ref{app:sums}(v). Product into sum, $k\ge1$, fair
+ & $(\kappa-2)\beta>0$\\
+\bottomrule
+\end{tabular}
+\caption{Savings in excess of $d$ per question, summed over the step and averaged, in price units. The $p_9$ row is conditional on asking that question and includes the $2\beta$ deficit. Zero records equality in the local estimate for these edits.}
+\label{tab:margins}
+\end{table}
+
+In Section~\ref{app:ordinary}, write $A=J_x$, $B=J_y$ and let $P$ be an ordinary reader of $\Pi$. The allowance splits into $2p$ units for $\Pi,P$ and $\kappa p$ for the second reads. The rows $(2,0)$ and $(4-\kappa,1)$ for $\Pi,P$ each cost exactly $2p$ in the estimate. When $A$ feeds $B$ and blocks together with $\Pi$, the second reads can use the full allowance $(4-\kappa)p+2(1-p)=\kappa p$. The equalities concern the stated edits. Other questions or plans may cost less.
+
+\subsection{Choosing the first question}\label{app:start}
+If one answer to a proposed first question makes the output constant, use that question fairly and stop the step. The saving on that answer exceeds $100$ and the other answer can retain the plan. We may henceforth omit this case.
+
+If a name $x$ feeds a private \AND, ask $x$ and favor a block. All its other uses may simply receive the fixed bit. The private gate becomes constant or a name, giving mean saving at least $a+ap+\kappa\beta=d$. This deals with every private reader of a name.
+
+If a name has at least four reads, ask it fairly. Count just four of its equations and ordinary readers. Each saves at least $1-3\beta$ by Rule~\ref{rule:fix}. When a later gate reads an earlier one on the list, delete in reverse order, deleting a dead gate directly. Thus $a+4(1-3\beta)>d$ suffices.
+
+Every name now has two or three reads in equations and ordinary gates. The first gate after the names must be an ordinary \AND{} $\Pi=xy$. Use signs making zero block. As in Section~\ref{sec:tree}, the pair $(x,y)$ takes all four values on $S$.
+
+We use the following margin repeatedly. If an ordinary gate becomes constant, an ordinary reader outside the list already counted can be deleted for at least $1-3\beta$ by Rule~\ref{rule:fix}. Keep that reader until its fixed input has been supplied, even if its output has become unnecessary. A private reader gives at least $\kappa$ units by replacement with a name. We may also count an additional ordinary reader for just $\kappa$ units, since $1-3\beta\ge\kappa\beta$. When there are on average at least $3.5$ separate unit savings in addition to the queried name, even five units of loss per saving suffice, since
+\begin{equation}\label{eq:slack}
+                    a+3.5(1-5\beta)>d .
+\end{equation}
+We will use this also for a fold or the deletion of a gate with two known inputs.
+
+\subsection{An argument with three reads}\label{app:three}
+Suppose $x$ has three reads, including $\Pi$. Ask $x$ fairly. Before corrections we save $a+3$. If a reader of $x$ becomes constant on some answer and has an ordinary reader outside the three, we have~\eqref{eq:slack}. Otherwise we show a mean gain of at least one unit of correction.
+
+First bypass the ordinary sums on $x$ whose other parent is outside the list, at no loss by Section~\ref{app:min}. Apart from equations, the remaining components in the list are single \AND{} gates $A(x,Z)$ or pairs $A,K$ where $K$ reads $A,x$. To check this classification in the original graph, a second \XOR{} after $x\xor Z$ would repeat $Z$. After $A=xZ$ the pair $(x,A)$ has only three possible values. Up to output sign any function on them is constant, $x$, $A$ or $x\xor A$. Only the last is new. Two such readers would repeat one another, and a gate on $x,x\xor A$ would again yield only the same choices. This argument also applies with fewer realized pairs by extending the function to all three. Input phases merely relabel the values.
+
+For a pair, $A$ and $K$ are constant on the same answer and both pass $Z$ up to sign on the other. All their outside readers are private. Each gate has at least one. Indeed, if $A$ only fed $K$, we could compute $K(x,A(x,Z))$ directly with one mask on $x,Z$ in the original graph. These statements about the readers persist when a preceding sum on $x$ is bypassed.
+
+For a singleton the mean gain is nonnegative by Rule~\ref{rule:private}. For a singleton $\Pi$ the two gains sum to at least $\kappa$ with one private reader or $2\kappa-2$ with several, since its other argument is a name. For a pair let $u,v\ge1$ count the outside readers of $A,K$, respectively. Blocking gains $\kappa(u+v)$ units. On either side at most $1+\mathbf{1}_{v\ge2}$ discounts are lost. Detaching $Z$ costs at most two on a block. On a pass it can cost at most one for a newly branching private \XOR{}, since its former read went into an \AND. The sum of gains is thus at least
+\[
+           \kappa(u+v)-2(1+\mathbf{1}_{v\ge2})-3
+           \ge\min\{2\kappa-5,3\kappa-7\}>0.
+\]
+For $A=\Pi$ the last subtraction of three disappears, giving more than the required two units over both answers. Throughout, private readers on fixed parents can stay in place with a constant argument until we convert them to names at the end. This prevents a change in one component from removing a reader counted for another.
+
+\subsection{Two reads with an overlap}\label{app:overlap}
+Let $J_x,J_y$ now denote the only other reads of $x,y$. Either can be an equation.
+
+\mcstep{A shared second read}
+For a common equation ask $x\xor y$. Eliminate $x$ by a literal of $y$ and eliminate the shortened equation with its remaining name. The product becomes unary, and at $x\xor y=1$ it is constant, so $y$ can then be removed as well. If the common read is a gate, it must be an \AND{} singling out a different corner from $\Pi$. Ask membership in the line through the two corners as in Section~\ref{sec:tree}. In both cases the savings before corrections are $a+2,2a+2$ and the loss on either answer is at most two units. A fair question gives at least $3a/2+2-2\beta>d$.
+
+\mcstep{A second read of a name also reads $\Pi$}
+Suppose $J_x$ reads $\Pi$. Ask $y$ fairly. As in Section~\ref{app:three}, $J_x=x(1-y)$ up to sign. Group $\Pi,J_x$ together, adding $J_y$ if it reads either gate. In that case the two arguments of $J_y$ take only three pairs of values. The only possible new function again singles out a corner up to sign. Every gate of the group is therefore constant on one answer to $y$ and transmits a literal of $x$ on the other.
+
+Each group member has a reader outside the group. If it did not, rewrite the later members directly on $x,y$ with one gate each and omit it. At most two rewrites are needed, contradicting minimality by Rule~\ref{rule:rewrite}. An external ordinary reader gives~\eqref{eq:slack}. Otherwise each member gives at least $\kappa$ units on one answer from a private reader and loses at most one on each answer. Over three members the gains sum to at least $3(\kappa-2)>2$. With two members the last has no internal reader. If it has just one private reader there is no discount or mark continuation to lose, so it contributes at least $\kappa$. With several it contributes at least $2\kappa-2$. In either case the total with the first member is greater than two. All external replacements are by names or constants and do not propagate marks through the private readers.
+
+If $J_y$ was outside the group, eliminate it first. An equation or an \XOR{} costs no correction. An \AND{} either gives an extra deletion via an ordinary reader or has nonnegative mean gain by Rule~\ref{rule:private}. It reads no group member directly. Keep any external private gates in the graph for the group calculation. In all cases we remove $\Pi,J_x,J_y$ in addition to the name $y$. This proves~\eqref{eq:biased} for the overlap, including the symmetric case.
+
+\subsection{Distinct second reads and an ordinary reader of the product}\label{app:ordinary}
+From here on $J_x\ne J_y$ and neither reads $\Pi$. Write $A=J_x$, $B=J_y$, interchanging $x,y$ before choosing the question if necessary. Asking $x$ saves $a+2$ before corrections for $x,\Pi,A$. When $\Pi$ is blocked, remove $y$ with its sole equation or fold it into $B$, saving at least $1-(\kappa+1)\beta$. If the other input of $B$ has become constant, keeping $y$ and deleting the unary gate saves at least $1-\beta$.
+
+Suppose $\Pi$ has an ordinary reader $P$, necessarily different from $A,B$. Deleting $P$ on a block of $\Pi$ brings the base saving to $a+4$. In this section we favor the block unless we specify a fair question. The permissible mean loss in correction units is
+\begin{equation}\label{eq:allowance}
+  \frac{p(a+4)+(1-p)(a+2)-d}{\beta}
+      =\frac{z}{\beta}-1=(2+\kappa)p .
+\end{equation}
+A pair of losses lists the block and the pass of $\Pi$, in this order. An outside reader is one other than $A,B$. By Section~\ref{app:start} we may assume that a product on either name has a gate reading it. If $P$ supplies the output up to sign and becomes constant on a block, the same section applies.
+
+\mcstep{A product with an outside ordinary reader}
+Put that product at $A$. If we can choose distinct outside ordinary readers $P$ of $\Pi$ and $Q$ of $A$, ask $x$ fairly. Each reader gives one extra deletion on the answer blocking its own parent. They contribute one on average, even if both deletions occur on the same side. The fold or removal at $B$ contributes another half. This gives~\eqref{eq:slack}. We may keep fixed gates in place until their readers have received the constants.
+
+Otherwise $\Pi,A$ have the same unique outside ordinary reader $P$. If their blocking answers differ, $P$ is removed on both answers, and a fair question again suffices. Suppose they block together. Write $\Pi=xy$ and $A=xZ$ up to signs, absorbing the input sign into $Z$. Let $m$ count the branching signals among $\Pi,A$. Each further reader of either product is private, with the possible exception of an edge $A\to B$.
+
+In fact $m\ge1$. Otherwise only $P$ reads the two products. Let $c$ be its value at $x=0$ and $h(y,Z)$ its value at $x=1$. Then $P=c\xor(x\land(h(y,Z)\xor c))$. The inner function $h(y,Z)\xor c$ takes one binary gate and the outer product takes one more. Both inputs are available before $P$, and neither depends on the two products. Replacing three gates by two contradicts minimality by Rule~\ref{rule:rewrite}.
+
+On a block, removing $P$ with two fixed inputs costs at most one unit for its mark and continuation. Count one reader of the constant $P$ and one additional reader of each branching product for $\kappa$ units apiece. These readers are distinct. In particular $B$ already reads $y$, so it can read only one of $A,P$. An additional ordinary reader saves at least $1-3\beta\ge\kappa\beta$. If we count $B$ as a reader, credit only the drop from $\kappa+1$ to one unit of loss when we delete the unary $B$ instead of folding it. Keep private readers with their fixed arguments until we convert them to names or constants. The total loss is at most
+\[
+  \underbrace{\kappa+1}_{B}+
+  \underbrace{2}_{\text{detach the other input of }A}
+  +\underbrace{1}_{P}+m-\kappa(1+m)=4-(\kappa-1)m .
+\]
+On a pass, forward $y,Z$ in place of $\Pi,A$. An \XOR{} at $P$ is unmarked both before the edit, since $m\ge1$, and after it, since it reads $y$. An \AND{} at $P$ keeps its mark and its readers. Thus no change propagates through $P$, or through a sum on $y$ at $B$. Besides the $m$ lost discounts, the only possible loss is a new surcharge at the parent of $Z$ if $Z$ is a private \XOR{} that starts branching.
+
+Let $e=1$ if $Z$ is a private \XOR{} read only by $A$, and $e=0$ otherwise. The pass costs at most $m+e$, hence at most two when $m=1$. For $e=1$, detaching $Z$ on the block costs zero. We need not count any saving for deleting the now unused $Z$. Since $(\kappa-1)p=1$, the mean loss is at most
+\[
+ p\bigl(4-(\kappa-1)m-2e\bigr)+(1-p)(m+e)
+   =(4-m)p-(3p-1)e\le3p<(2+\kappa)p .
+\]
+
+\mcstep{Accounting for $\Pi,P$ in the remaining cases}
+No product among $A,B$ now has an outside ordinary reader. We aim to pay at most $2p$ on average for $\Pi,P$ and $\kappa p$ for the second reads. On a block we can first replace the input $y$ of $\Pi$ by a constant, keeping $\Pi$ as a marked \AND{} with all its readers. This frees $y$ for an \emph{early fold} at $B$ without changing any marks. We do this before deleting $P$ whenever $B$ could read $P$.
+
+Table~\ref{tab:ordinary} collects the loss bounds for biased questions. Use a single row of panel (a) in the two exceptional cases. Otherwise add one row of (b) to one row of (c). The resulting mean is at most $(2+\kappa)p$ as required by~\eqref{eq:allowance}. The fair questions are treated separately.
+
+\begin{table}[!htbp]
+\centering\small
+\renewcommand{\arraystretch}{1.13}
+\begin{tabular}{@{}lccc@{}}
+ \toprule
+ Case & Block & Pass & Mean at most\\
+ \midrule
+ \multicolumn{4}{@{}l}{\emph{(a) Total loss for the step}}\\
+ Common $P$, products block together, $m\ge1$ & $4-(\kappa-1)m-2e$ & $m+e$ & $3p$\\
+ $P$ unused on the block & $4-\kappa$ & $3$ & $2$\\
+ \midrule
+ \multicolumn{4}{@{}l}{\emph{(b) Loss for $\Pi,P$ when $P$ retains a reader}}\\
+ Only $P$ reads $\Pi$, and $P$ is an \AND & $2$ & $0$ & $2p$\\
+ Only $P$ reads $\Pi$, and $P$ is an \XOR & $1$ & $1$ & $1$\\
+ At least two readers of $\Pi$ & $4-\kappa$ & $1$ & $2p$\\
+ \midrule
+ \multicolumn{4}{@{}l}{\emph{(c) Additional loss for $A,B$}}\\
+ Branching product $A$ feeds $B$, blocks with $\Pi$ & $4-\kappa$ & $2$ & $\kappa p$\\
+ Product $A$ has only private readers, $k\ge2$ & $\kappa+1-\gamma_0$ & $-\gamma_1$ & $\kappa p$\\
+ Case (i), equation at $B$ & $0$ & $0$ & $0$\\
+ Cases (ii)--(iv) with a biased question & $\kappa$ & $0$ & $\kappa p$\\
+ \bottomrule
+\end{tabular}
+\caption{Upper bounds on correction losses in units of $\beta$ for Section~\ref{app:ordinary}. Block and pass refer to $\Pi$. The signed gains $\gamma_0,\gamma_1$ come from removing $A$ on those answers, respectively.}
+\label{tab:ordinary}
+\end{table}
+
+For panel (b), edits at $A,B$ preserve the readers of $\Pi$ and the type of $P$, so both answers use one row. A surviving gate $A$ is an \AND. The output wire counts as a read of $P$. When $P$ passes its other input, redirect the output with the appropriate sign. We never credit the output wire as a gate deletion.
+
+In the first row $\Pi$ has no discount or continuation. If $P$ passes its other input on a block of $\Pi$, this costs at most two. If $P$ becomes constant, its loss can be three, but any gate reading it other than the still present $A$ earns at least $\kappa$ units by Section~\ref{app:start}. This includes an already folded $B$. If only $A$ reads $P$, the mark of $P$ has no discount or continuation and detaching its other input costs at most two.
+
+In the second row, substituting $y$ for $\Pi$ on a pass changes at most one mark chain. On a block bypass $P$ simultaneously with the removal of $\Pi$. If $P$ was marked, its other parent was marked with a single read and inherits the entire role of $P$. Otherwise the mark of $\Pi$ did not continue through $P$, and passing the other input costs at most one. In the last row the branching discount of $\Pi$ is lost. On a block a second reader of $\Pi$ earns at least $\kappa$ units against the loss of at most three for $P$. It differs from both second reads. Count this reader only once, keeping it until $P$ is removed even if it then becomes unused. The mean is at most $(4-\kappa)p+1-p=2p$.
+
+\mcstep{A branching product among the second reads}
+Put it at $A$. First suppose $A$ feeds $B$. At least one further reader of $A$ is private. If $\Pi,A$ block on opposite answers, ask $x$ fairly. We remove $P$ on the block of $\Pi$ and save a gate at $B$ on each answer, by folding it on the block of $\Pi$ and deleting it as unary on the block of $A$. This gives~\eqref{eq:slack}.
+
+If they block together, handle $\Pi,P$ first with $A$ still in place. On a block we lose at most $3-\kappa$ units at $A$ after counting its private reader, and at most one at the unary $B$. On a pass the loss for $A$ is at most two. The second reads cost at most $(4-\kappa)p+2(1-p)=\kappa p$ on average.
+
+Now suppose $A$ does not feed $B$. Its $k\ge2$ readers are all private. Remove $A$ first, before handling $\Pi,P$ or folding $B$. The same row of Rule~\ref{rule:fix} now applies to its other argument on both answers. The gains $\gamma_0,\gamma_1$ sum to at least $\kappa k-4$ and neither is below $-2$. Even under the less favorable bias,
+\[
+       p\gamma_0+(1-p)\gamma_1\ge (1-p)(2\kappa-4)-2(2p-1)>p .
+\]
+This covers one unit of the early fold at $B$ on the block, leaving a mean loss at most $\kappa p$ for the second reads.
+
+There is one exception to the reader assumption of panel (b). If $P$ becomes unused on the block of $\Pi$, its sole read was in $A$. Then $A$ must block on that same answer. Indeed, if $A$ passed $P$, all $k$ private readers of $A$ would read $P$ instead. The single-read row of Rule~\ref{rule:fix} therefore gives gains at least $(2\kappa-1,-2)$ in block--pass order, with mean at least
+\[
+                 (2\kappa-1)p-2(1-p)=3p\ge3/2 .
+\]
+Deleting the unused $P$ costs at most two for detaching its other input. Any discount of $\Pi$ is covered by its second reader. On a pass retain $P$. Allow $(2,1)$ for $\Pi,P$ and $(\kappa+1,0)$ for the fold at $B$. Subtracting the gains from removing $A$ gives the bound in panel (a),
+\[
+             (2,1)+(\kappa+1,0)-(2\kappa-1,-2)=(4-\kappa,3).
+\]
+The mean loss is at most $(4-\kappa)p+3(1-p)=2<(2+\kappa)p$.
+
+\mcstep{All remaining products have one read}
+We give choices for which the second reads together cost at most $\kappa p$ on average. A sum on the queried name is bypassed first, so that Section~\ref{app:min} applies. A product with a single private reader can be eliminated after $\Pi,P$ at no net loss on either answer by Rule~\ref{rule:private}.
+
+\begin{enumerate}[label=\textup{(\roman*)}]
+\item \emph{An equation.} Put it at $B$. Dropping $y$ with its row costs no correction. The other read is an equation, a sum, or a product with one private reader.
+
+\item \emph{Two products.} Put the later product at $A$. Its reader is private. The sole reader of $B$ is private or the \AND{} $A$, so the early fold at $B$ costs at most $\kappa$.
+
+\item \emph{A sum and a product.} Put the sum at $A$. If $B$ does not feed $A$, its reader is private and the early fold costs at most $\kappa$. If $B$ feeds $A$, count the bypass of $A$ and the early fold of $B$ together on the block. Originally the sole read of the marked $B$ went to an unmarked sum on a name. Now all readers of that sum see an unmarked private \AND. The other input of $B$ keeps its read. Thus any mark transmitted between the two edits disappears, and the joint loss is at most $\kappa$. On the pass we only bypass $A$.
+
+\item \emph{Two sums.} If a sum branches and its other input is marked with a single read, ask its name. The bypass gains one unit on each answer by Section~\ref{app:min}, paying for a possible extra unit at the fold. Otherwise let $A$ be earlier. Bypassing $A$ preserves the number of reads of $B$. A new surcharge at the early fold of $B$ requires a newly eligible mark at its other input. Since the forwarded parent of $A$ cannot lose reads, this requires a path from $A$ to $B$ through ordinary sums, with every vertex up to but excluding $B$ singly read. The path may be a direct edge. In its absence the fold costs at most $\kappa$.
+\end{enumerate}
+
+If that path exists, ask $t=x\xor y$ fairly from the outset. Write $A=x\xor Z$ up to sign and let $W$ be the sum of the side inputs of the intermediate gates. Then $B=Z\xor W\xor t\xor c$ for a fixed sign $c$. Rebuild the intermediate sums starting at $Z$ and add $t\xor c$ by a free sign on the last wire. Only the successor used each old intermediate value, and all external uses of $B$ receive its original value. Replace $\Pi$ by $x$ when $t=0$ and by zero when $t=1$. Dropping $y,\Pi,A,B$ saves $a+3$, and at $t=1$ we can also remove $P$. Only the endpoint connections change along the path. By Rule~\ref{rule:redirect} the three gate removals cost at most $3\cdot8$ units, and the extra removal at most five. Thus $a+3.5-29\beta>d$, independently of the length.
+
+\subsection{A private product reads \texorpdfstring{$\Pi$}{Pi}}\label{app:private}
+Suppose all $k\ge1$ readers of $\Pi$ are private and one is an \AND{} $P$. Order equations before gates. Interchange $x,y$ so that $A=J_x$ is the later second read and $B=J_y$ the earlier one. Ask $x$ fairly. If it blocks $\Pi$, finish the step. If it passes $y$, ask $y$ immediately, giving probability $p_8=(1+8z/5)/2$ to the answer blocking $P$. Both values of $y$ are possible since $(x,y)$ takes all four values.
+
+\mcstep{Remove $A$ first on both answers}
+Before changing $\Pi,B$ or asking $y$, we save at least one on average for $A$ in addition to $a$ for $x$. For an equation or a sum this follows from Section~\ref{app:min}. For a product with only private readers use the nonnegative mean gain from Rule~\ref{rule:private}. If a product has an ordinary reader, delete one such reader on the answer blocking $A$. It is later than $A$, hence different from $B$, and it cannot be $\Pi$ or any private reader of $\Pi$. Even with a loss of three units at $A$ on both answers, this gives at least $1-3\beta+(1-3\beta)/2>1$ on average. A product supplying the output has already been handled in Section~\ref{app:start}.
+
+The only possible direct edge between the second reads goes from $B$ to $A$. The number of readers of $B$ may now have changed, even to zero. The only reads of $y$ are still $\Pi,B$. We retain $\Pi$ and all its private readers, even if some have become unused. The subsequent estimates require no minimality of the intermediate graph.
+
+\mcstep{Handle $B$ and then $\Pi$}
+On a block, free $y$ in $\Pi$ and fold it into $B$ or drop it with its equation, saving at least $1-(\kappa+1)\beta$. On a pass the second question saves $a$ for $y$, and $B$ saves at least $1-2\beta$ on either answer. Indeed, an equation costs one and a dead gate costs at most two units to disconnect. For a live gate the only larger loss in Rule~\ref{rule:fix} is three on blocking a product. In that case any gate reading $B$ returns at least $\kappa$ units on receiving the constant, and cannot be $\Pi$ or any of its private readers. If only the output reads $B$, there is no discount or continuation to lose, so two units suffice.
+
+With $\Pi$ fixed, convert all its private readers to names or constants and remove $\Pi$. Beyond the gate saved we gain $\kappa k-\mathbf1_{k\ge2}\ge\kappa$ units. For $k=1$ the only reader is $P$, so $\Pi$ has no surcharge. Blocking $P$ saves a further $a$, which we count only on the long branch.
+
+The sum of the two conditional mean savings, given the first answer, is at least
+\[
+\begin{aligned}
+ &3a+\underbrace{2}_{A}+
+   \underbrace{1-(\kappa+1)\beta+1-2\beta}_{B}+
+   \underbrace{2+2\kappa\beta+ap_8}_{\Pi\text{ and its readers}}\\
+ &\hspace{15mm}=3a+6+(\kappa-3)\beta+ap_8\ge 3d .
+\end{aligned}
+\]
+The last comparison uses $ap=3+(1-\kappa)\beta$ and $a(p_8-p)=0.3a(2+3p)\beta>5\beta$. Divide by two for the mean length $3/2$.
+
+For the cost of the bias,~\eqref{eq:entropy-upper} gives
+\begin{equation}\label{eq:bias-ratio}
+ \frac{I(uz)}{I(z)}\le\frac{u^2}{1-u^2z^2}\qquad (1\le u<1/z).
+\end{equation}
+Only the second question is biased and it is asked with probability $1/2$. Thus $\E Z=I(8z/5)/2<3I(z)/2$, as required.
+
+\subsection{Only private sums read the product}\label{app:sums}
+Suppose all $r_\Pi\ge1$ readers of $\Pi$ are private sums. Asking $x$ or $y$ makes them affine. Replace them by fresh names and remove $\Pi$. Beyond the gate saved for $\Pi$ we gain
+\begin{equation}\label{eq:bonus}
+   b=\begin{cases}
+           \kappa r_\Pi-1 & r_\Pi\ge2,\\
+           \kappa & r_\Pi=1\text{ and the sole reader does not branch},\\
+           \kappa+1 & r_\Pi=1\text{ and the sole reader branches}.
+      \end{cases}
+\end{equation}
+The first case loses the discount of $\Pi$, the last removes a surcharge. The unmarked sums become unmarked names. No other marks change at this stage.
+
+Asking $x$ leaves $y$ with just one read in $J_y$ on \emph{both} answers, even if a fresh name uses its affine value. Removing $J_x$ and folding or removing $J_y$ brings the base saving to $a+3$. We still need one unit of mean correction gain. We may interchange $x,y$. If a second read is an \AND{} with an ordinary reader outside the two $J$'s, ask its name fairly. The extra deletion on a block gives~\eqref{eq:slack}. Hence all outside readers of such products are now private.
+
+\mcstep{A single private sum $P$ with one read}
+If $P$ were the output, two names and two gates would cost less than $100$. If $P$ feeds a $J$, that gate is an \AND{} since a sum on a name could be absorbed into $P$. Ask the name of the \AND{} fairly. On a block the name replacing $P$ becomes unused, saving $a$ more. Against losses of at most $3+(\kappa+1)$ we have $b=\kappa$, so $a+3-4\beta+a/2>d$ suffices.
+
+Otherwise $P$ feeds $Q$ outside $J_x,J_y$. Put the later second read at $J_x$, ordering equations first. Ask $x$ fairly and eliminate $J_x$ first, before replacing $P$. Its mean correction gain is nonnegative by Rule~\ref{rule:private} and Section~\ref{app:min}, since a product here has only private readers. Retain $Q$ even if its output becomes unnecessary. The bonus $\kappa$ and the fold at $J_y$ for at most $\kappa+1$ units leave a mean saving of at least $a+3-\beta=d-2\beta$.
+
+The fresh name replacing $P$ has its sole use at $Q$, which originally read neither $x$ nor $y$. For an ordinary $Q$, fold the new name into it for at least $1-(\kappa+1)\beta>2\beta$ more. A private \XOR{} is impossible since two private sums with a single connecting read could be combined.
+
+\needspace{7\baselineskip}For a private \AND{} $Q$, if the new name is fixed, drop it for $a>2\beta$. Otherwise ask it, giving probability $p_9=(1+5z/4)/2$ to a block of $Q$. This saves at least
+\[
+ a+ap_9+\kappa\beta=d+a(p_9-p)>d+2\beta
+\]
+in conditional expectation, since $a(p_9-p)=a(2+3p)\beta/8>2\beta$. Thus on each branch we cover $2\beta$ in addition to $d$ for any second question actually asked. If the probability of a second question is $q$, then~\eqref{eq:bias-ratio} gives $\E Z=qI(5z/4)\le 2q I(z)\le(1+q)I(z)$.
+
+\mcstep{Several private sums or a single branching private sum}
+In all remaining cases $b\ge\kappa+1$. Choose the question in the original graph. On either answer replacing the private sums by fresh names preserves the reads of $J_x,J_y$ and the eligibility of their inputs to transmit marks. A bypass justified by minimality may be made first in the original plan.
+
+\begin{enumerate}[label=\textup{(\roman*)}]
+\item \emph{An equation.} Put the equation at $J_y$, ask $x$, and delete $y$ with its row at no correction cost. Eliminating $J_x$ has nonnegative mean gain.
+
+\item \emph{Two ordinary sums.} Use case~(iv) of Section~\ref{app:ordinary}. When we ask a name, the bypass and fold cost at most $\kappa$ units together on either answer. In the path case ask $x\xor y$ and rebuild the sums starting at the other input of $J_x$. Now $\Pi$ is unary and all its private sums are affine. Store them as fresh names and remove $\Pi$ and both endpoints at a loss of at most $3\cdot8$ units. The two unused names $x,y$ alone save $2a$, and $2a-24\beta>d$.
+
+\Needspace{16\baselineskip}
+\item \emph{At least one product, no direct edge.} If a product has just one private reader, put that product at $J_y$ and ask $x$ fairly. Its fold costs at most $\kappa$ units and eliminating $J_x$ has nonnegative mean gain.
+
+Otherwise put a product with at least two private readers at $J_x$. Ask $x$, \emph{favoring a block of this product}. Eliminate it before the fold. The same row of Rule~\ref{rule:fix} applies to its other argument on both answers. The three lower bounds on the mean gain, in row order, are
+\[
+  p(2\kappa-1)-(1-p),\quad p(2\kappa-1)-2(1-p),\quad
+  p(2\kappa-3)-(1-p).
+\]
+The smallest is the last, $2p(\kappa-1)-1=1$. A fair question would give only $\kappa-2<1$ in this calculation. With the chosen bias we can afford a fold at $J_y$ costing up to $\kappa+1$ units.
+
+For these edits the last estimate can be exact. Let the only reader of $\Pi$ be a branching private sum. Take $J_x=xW$ and $J_y=yV$, where $W,V$ are ordinary products on other names. Give each $J$ exactly two readers, both private sums, and each of $W,V$ one additional reader, a branching private sum. The bonus $\kappa+1$ pays exactly for folding $J_y$. Blocking $J_x$ gains $2\kappa$ units, loses its discount and changes the discount of $W$ to a surcharge. Passing loses only the discount of $J_x$. Thus the pair of gains is $(2\kappa-3,-1)$ for either choice of name. The example does not establish minimality or rule out other questions.
+
+\Needspace{25\baselineskip}
+
+\item \emph{A direct edge $J_x\to J_y$ into a product.} Let $k\ge1$ count the private readers of $J_y$. If $J_x$ is a product, ask $y$ fairly and first fold $J_x$ with $x$ at a cost of at most $\kappa+1$ units. It is now an unmarked private \AND{}, so a change in its number of reads carries no surcharge. Deleting $J_y$ gains at least $\kappa k/2-\mathbf1_{k\ge2}\ge1$ on average.
+
+If $J_x$ is a sum and $k=1$, ask $x$. Eliminate $J_x$ at no loss and fold $J_y$ for $\kappa$ units. For $k\ge2$ ask $y$ fairly and first fold $J_x$. Count the two changes together. The original sum on a name was unmarked. Its replacement costs $\kappa$ units plus at most one surcharge at its parent in the final graph, \emph{including} any branching created by bypassing $J_y$. The lost discount at $J_y$ costs one unit and blocking it gains $\kappa k$. The mean net gain including $b$ is at least $b-(\kappa+1)-1+\kappa k/2\ge1$.
+
+\item \emph{A direct edge from a product $J_x$ into a sum $J_y$.} If $J_x$ has no other read, ask $y$. Its fold with $x$ costs $\kappa$ units since its only reader is an ordinary sum on a name. Eliminating $J_y$ then has no loss because its forwarded parent is a private \AND.
+
+If $J_x$ also has $k\ge1$ private readers, ask $x$ fairly. On a block, bypass $J_y$ by the literal of $y$ and keep the name $y$. Deleting the unmarked $J_y$ replaces the fold in the base saving, and converting the private readers gains $\kappa k$ units. On a pass, first forward the other input of $J_x$ to all $k$ private readers and to $J_y$. It now branches, so folding $y$ into $J_y$ costs exactly $\kappa$ units with no surcharge.
+
+To see the margin, let $t$ be the block probability, either $1/2$ or $p$. The same row of Rule~\ref{rule:fix} applies to $J_x$ on both answers. The pairs $(1,1),(1,2),(3,1)$ each cost at most $1+2t$ on average. Thus the mean gain is at least
+\[
+ b+t\kappa k-(1+2t)-(1-t)\kappa\ \ge\ 2t(\kappa-1).
+\]
+This gives $\kappa-1>1$ units for the fair question and two units for $t=p$.
+\end{enumerate}
+
+This exhausts the two remaining reads and proves Lemma~\ref{lem:biased}.\hfill$\square$
+
+\clearpage
+\section{Verification and use of AI}\label{app:checks}
+\begingroup\small
+The repository \url{https://github.com/aristk/mcsp} contains the Lean proofs in \texttt{dense/lean/} and the Python checks in \texttt{dense/checks/}, both under Apache 2.0. The SHA-256 digest of \texttt{dense/SHA256SUMS} for this version begins with \texttt{8a7c89816c525012}. The checks use the Python~3.9 standard library with assertions enabled. The proofs are independent of these checks.
+
+\medskip\noindent\textbf{Majorities and integer votes.}
+\texttt{check\_vote.py} verifies the majority in Section~\ref{sec:advantage} on all $65\,552$ lists for $m=2,4$, the sampler of Corollary~\ref{cor:votes} in $159\,259$ cases with up to four tests (including negative weights and constant votes), and the numerical inequalities at $1\,155$ input lengths.
+
+\medskip\noindent\textbf{Affine steps.}
+\texttt{check\_split.py} compares signed gates with all $102\,400$ two-gate descriptions on two inputs with constants and the second gate as output. It replays both substitutions in Figure~\ref{fig:fold}, with prices $24,14,16$. It tests $128$ normalization examples and $1\,872$ steps of Section~\ref{sec:tree}, checking signal values, equal branch sizes, credits and outputs. A further $5\,640$ exchanges use five names with one parity relation and downstream uses of all five.
+
+\medskip\noindent\textbf{Order of conditioning.}
+For a model of~\eqref{eq:word} with $B=M=2$ and $R=1$, \texttt{check\_law.py} uses five invertible matrices and three of rank one with distinct kernels. Over $4\,096$ draws and $871$ ordered full-rank systems including right-hand sides, the minimum cell masses relative to uniform for zero, one and two equations are $1,7/8,49/64$. Of $57\,264$ quotient checks, $1\,462$ give false successes using only the marked columns. Separate rational checks cover $3\,397$ triples $(n,w,u)$.
+
+\medskip\noindent\textbf{Shared lookup.}
+\texttt{check\_lookup.py} tests the selector of Section~\ref{sec:wide} at heights one to four on $1\,055\,112$ assignments. It checks wiring and gate counts on $288$ tables with $10\,797\,702$ output bits, including repeated columns and partial final blocks. It builds each decoder and masks within $B^3$ gates and tests the parameter bounds at $35$ integers near powers of two.
+
+\medskip\noindent\textbf{Bias and change of measure.}
+\texttt{check\_accurate.py} verifies the margins in Section~\ref{sec:choosebias} using $L_9$, the constants in~\eqref{eq:tradeoff} and the information budgets of the two adaptive steps. After clearing $p^2(2+3p)$, the $59$ local comparisons have degree at most four and nonnegative Bernstein coefficients on $[0,0.03]$. For each fixed bias in the table, weighting $128$ fair seven-bit tapes by their stopped likelihood ratios agrees with direct recursion on all $54$ stopping cells.
+
+\medskip\noindent\textbf{Changes in the correction.}
+\texttt{check\_bias.py} tests all $1\,401$ independent systems of signed weight-three equations on six names modulo row order, excluding forced constants and equalities up to sign. It recomputes marks, prices and values without assuming minimality. For the common reader in Section~\ref{app:ordinary}, it tests $1\,650$ two-gate replacements and $8\,550$ cases with a branching product. For Table~\ref{tab:ordinary}(b)--(c), $16$ of $192$ examples attain loss $(2+\kappa)p$. Further tests cover $192$ signed outputs at $P$ and $2\,016$ branching products ($288$ leave $P$ unused). The program checks deletion order in Section~\ref{app:private} on $24\,192$ graphs, the second question of Section~\ref{app:sums} on one or both branches in $448$ examples, and both question laws in Section~\ref{app:sums}(v) on $864$ graphs. It verifies price inequalities over the full bias interval.
+
+\medskip\noindent\textbf{Counting and constants.}
+\texttt{check\_count.py} enumerates $2\,539$ trimmed graph descriptions on two or three inputs with up to three gates. Up to topological numbering these give $2\,188$ disjoint families with $16\,700$ distinct ordered programs. It also verifies $\Lambda>4.5624$ in Section~\ref{sec:correlation} and the three gains in Corollary~\ref{cor:above}.
+
+\medskip\noindent\textbf{Lean formalization.}
+Lean proves Theorem~\ref{th:main} including error $1/3$. In \texttt{DenseMcsp}, \texttt{exactTree} proves existence and the depth bound in Theorem~\ref{th:tree}, \texttt{commonLaw} proves the full Theorem~\ref{th:law}, and \texttt{wideLaw} gives~\eqref{eq:wide-rho} for $(3-11w/n)D$. The file \texttt{VoteResults.lean} proves Corollary~\ref{cor:votes}. The note on real weights uses \texttt{Vote.margin\_mcsp}. The tree construction time, generators of Theorem~\ref{th:prg} and Section~\ref{sec:generators}, biased split in Appendix~\ref{app:biased} and expected-size bounds of Theorem~\ref{th:accurate} are outside the formalization.
+
+\medskip\noindent\textbf{Use of AI.}
+The author used OpenAI Codex for proof development and checking (including the shared lookup, prices and biases), reference checks, drafting, editing, Lean and Python. A review with Anthropic Claude contributed the argument for $m\ge1$ in Section~\ref{app:ordinary} and the example in Section~\ref{app:sums}(iii). The author takes responsibility for the paper.
+\par\endgroup
+\clearpage
+\begin{thebibliography}{99}
+\small\raggedright
+\setlength{\itemsep}{3pt}\setlength{\parsep}{0pt}
+\bibitem{CK}
+R.~Chen and V.~Kabanets.
+\href{https://www2.cs.sfu.ca/~kabanets/papers/linsize-COCOON.pdf}{Correlation bounds and \#SAT algorithms for small linear-size circuits}.
+\emph{COCOON 2015}, pp.~211--222.
+
+\bibitem{FG}
+M.~A. Forbes and V.~Guruswami.
+\href{https://arxiv.org/abs/1411.7455}{Dimension expanders via rank condensers}.
+arXiv:1411.7455, 2014.
+
+\bibitem{FM}
+G.~S. Frandsen and P.~B. Miltersen.
+\href{https://www.brics.dk/RS/05/9/BRICS-RS-05-9.pdf}{Reviewing bounds on the circuit size of the hardest functions}.
+BRICS Report RS-05-9, 2005.
+
+\bibitem{GKST}
+A.~Golovnev, A.~S. Kulikov, A.~V. Smal and S.~Tamaki.
+\href{https://golovnev.org/papers/sharp_sat.pdf}{Circuit size lower bounds and \#SAT upper bounds through a general framework}.
+Our numbering follows the authors' manuscript. The \href{https://golovnev.org/papers/sharp_sat.pdf\#page=24}{second question in Section~6} is also \href{https://www.golovnev.org/papers/gate_elimination.pdf\#page=33}{question~2} in the \href{https://doi.org/10.1016/j.tcs.2017.11.008}{journal version}, \emph{Theoretical Computer Science} 719 (2018), pp.~46--63, and question~3 in ECCC TR16-022, revision~1 (2016).
+
+\bibitem{HL}
+W.~M. Hoza and Z.~Lv.
+\href{https://doi.org/10.4230/LIPIcs.APPROX/RANDOM.2025.35}{Fooling near-maximal decision trees}.
+\emph{APPROX/RANDOM 2025}, article~35.
+See also Section~8 of the \href{https://eccc.weizmann.ac.il/report/2025/003/revision/1/}{full version}, ECCC TR25-003, revision~1.
+
+\bibitem{Kav}
+J.~W.~E. Kavanagh.
+Randomized circuit lower bounds for dense MCSP.
+\href{https://www.alphaxiv.org/abs/2612.randomized-circuit-lower-bounds-mcsp}{alphaXiv preprint}, \href{https://github.com/jwekavanagh/randomized-mcsp-circuit-lower-bounds/releases/tag/v1.0.0}{version 1.0.0}, 27 December 2026. \href{https://doi.org/10.83249/mtvv-4e94}{doi:10.83249/mtvv-4e94}.
+
+\bibitem{MOD}
+A.~Kojevnikov, N.~Chukhin, A.~S. Kulikov and A.~Golovnev.
+Knuth's conjecture on the gate complexity of MOD~3.
+Zenodo preprint, 23 December 2026. \href{https://doi.org/10.5281/zenodo.25577356}{doi:10.5281/zenodo.25577356}.
+
+\bibitem{Thist}
+T.~Thistlethwaite.
+Unrestricted circuit lower bounds beyond $2N$ for exact sparse MCSP and Gap-MCSP.
+\href{https://www.alphaxiv.org/abs/2612.circuit-lower-bounds-sparse-mcsp}{alphaXiv preprint}, 22 December 2026. \href{https://doi.org/10.83249/7hgq-hs18}{doi:10.83249/7hgq-hs18}.
+
+\bibitem{LZ}
+X.~Li and Y.~Zhong.
+\href{https://arxiv.org/abs/2610.02407v1}{Non-malleable affine extractors with small error and complexity lower bounds}.
+arXiv:2610.02407v1, 2026.
+
+\bibitem{MSW}
+S.~McGuire, S.~Schlesinger and R.~Williams.
+Explicit functions requiring larger than $4.5n$ size circuits. Manuscript, 2026.
+We use the \href{https://github.com/SamuelSchlesinger/circuit-lb-4.56n-lean/tree/b7c27d13c0545dedd78ec2614ca6792df160e8ed}{Lean 4 formalization} (revision \texttt{b7c27d1}),
+specifically the definition of \href{https://github.com/SamuelSchlesinger/circuit-lb-4.56n-lean/blob/b7c27d13c0545dedd78ec2614ca6792df160e8ed/Statement.lean\#L90-L97}{\texttt{AverageCaseBound}} and
+the theorem \href{https://github.com/SamuelSchlesinger/circuit-lb-4.56n-lean/blob/b7c27d13c0545dedd78ec2614ca6792df160e8ed/Main.lean\#L70-L77}{\texttt{Proofs.averageCase\_gaussian}}.
+
+\bibitem{Li}
+X.~Li.
+\href{https://arxiv.org/abs/2611.32086v2}{Asymptotically optimal two source extractors for arbitrary constant entropy rate}.
+arXiv:2611.32086v2, 2026.
+
+\bibitem{CI}
+M.~Cheraghchi and P.~Indyk.
+\href{https://arxiv.org/abs/1504.07648v1}{Nearly optimal deterministic algorithm for sparse Walsh--Hadamard transform}.
+arXiv:1504.07648v1, 2015.
+
+\bibitem{Che}
+M.~Cheraghchi.
+\href{https://arxiv.org/abs/0901.1866v2}{Capacity achieving codes from randomness condensers}.
+arXiv:0901.1866v2, 2011.
+
+\bibitem{GUV}
+V.~Guruswami, C.~Umans and S.~Vadhan.
+\href{https://doi.org/10.1145/1538902.1538904}{Unbalanced expanders and randomness extractors from Parvaresh--Vardy codes}.
+\emph{Journal of the ACM} 56(4), article~20, 2009.
+
+\bibitem{Loz}
+S.~A. Lozhkin.
+\href{https://doi.org/10.20948/mvk-2023-168}{Refined estimates of the Shannon function for the complexity of circuits from certain classes} (in Russian).
+\emph{Matematicheskie Voprosy Kibernetiki} 21 (2023), pp.~168--193.
+\href{https://keldysh.ru/papers/2023/mvk/mvk2023_168.pdf}{Full text}.
+
+\bibitem{Weis}
+D.~Weis.
+\href{https://github.com/danielweis/list-distinctness-circuits}{The list-distinctness theorem behind $\omega=9/4$ implies superlinear Boolean circuit lower bounds}.
+Preprint and Lean formalization, 25 November 2026.
+
+\bibitem{OAI}
+OpenAI.
+\href{https://github.com/openai/math/tree/main/preprints/The-matrix-multiplication-exponent-is-nine-fourths-November-24-2026}{The matrix multiplication exponent is nine fourths}.
+Preprint and Lean formalization, 24 November 2026.
+
+\bibitem{CLY}
+L.~Chen, J.~Li and T.~Yang.
+\href{https://doi.org/10.4230/LIPIcs.CCC.2022.23}{Extremely efficient constructions of hash functions, with applications to hardness magnification and PRFs}.
+\emph{CCC 2022}, article~23.
+
+\bibitem{HK}
+Z.~A. Hampton and B.~Khan.
+\href{https://hexagonmath.org/2612.10709v1}{Wire lower bounds for depth-three real threshold circuits and depth-four majority circuits}.
+Hexagon preprint 2612.10709v1, 29 December 2026.
+\end{thebibliography}
+\end{document}

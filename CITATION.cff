@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+message: "Please cite the preprint when using these Lean proofs or Python checks."
+type: software
+title: "Affine Decision Trees, Pseudorandomness and Randomized Circuit Lower Bounds for MCSP"
+authors:
+  - family-names: Kojevnikov
+    given-names: Arist
+    orcid: "https://orcid.org/0009-0008-3261-939X"
+repository-code: "https://github.com/aristk/mcsp"
+version: "0.1.0"
+doi: "10.5281/zenodo.25768906"
+license: Apache-2.0
+abstract: "Lean 4 proofs and Python checks accompanying the preprint. The Lean development proves both maximum-size bounds of Theorem 1 and both integer-weight bounds of Corollary 7 for the Minimum Circuit Size Problem over the full binary basis. Appendix B of the preprint describes the Python checks."
+keywords:
+  - Circuit complexity
+  - Boolean circuits
+  - Circuit lower bounds
+  - Minimum Circuit Size Problem
+  - Affine decision trees
+  - Parity decision trees
+  - Pseudorandom generators
+  - Lean 4
+  - Formal verification
+  - MCSP
+preferred-citation:
+  type: unpublished
+  status: preprint
+  title: "Affine Decision Trees, Pseudorandomness and Randomized Circuit Lower Bounds for MCSP"
+  authors:
+    - family-names: Kojevnikov
+      given-names: Arist
+      orcid: "https://orcid.org/0009-0008-3261-939X"
+  year: 2026
+  version: "0.1.0"
+  publisher:
+    name: Zenodo
+  doi: "10.5281/zenodo.25768906"
+  url: "https://doi.org/10.5281/zenodo.25768906"
+  license: CC-BY-4.0

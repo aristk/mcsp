@@ -1,0 +1,317 @@
+/-
+Copyright (c) 2026 Arist Kojevnikov. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Arist Kojevnikov
+-/
+import DenseMcsp
+
+/-! Axiom audit of the library. Run with `lake env lean Audit.lean`. -/
+
+#print axioms DenseMcsp.short_mass
+#print axioms DenseMcsp.expected_tail
+#print axioms DenseMcsp.transfer
+#print axioms DenseMcsp.variable_threshold
+#print axioms DenseMcsp.Vote.sampler
+#print axioms DenseMcsp.Vote.sampler_of_small
+#print axioms DenseMcsp.Vote.vote
+#print axioms DenseMcsp.Vote.vote_three
+#print axioms DenseMcsp.Vote.vote_three_wide
+#print axioms DenseMcsp.Vote.vote_fixed
+#print axioms DenseMcsp.tree_mass
+#print axioms DenseMcsp.tree_bias
+#print axioms DenseMcsp.Vote.conditioning
+#print axioms DenseMcsp.Vote.margin_of_bias
+#print axioms DenseMcsp.Vote.margin
+#print axioms DenseMcsp.Vote.margin_mcsp
+#print axioms DenseMcsp.main_three
+#print axioms DenseMcsp.main_dense
+#print axioms DenseMcsp.main_three_third
+#print axioms DenseMcsp.main_dense_third
+#print axioms DenseMcsp.halves
+#print axioms DenseMcsp.CTree.mgf
+#print axioms DenseMcsp.tail_bound
+#print axioms DenseMcsp.initial_valid
+#print axioms DenseMcsp.initial_computes
+#print axioms DenseMcsp.initial_price
+#print axioms DenseMcsp.Plan.exists_holds
+#print axioms DenseMcsp.final_tree
+#print axioms DenseMcsp.frag_tree
+#print axioms DenseMcsp.tree_of_plan
+#print axioms DenseMcsp.exactTree_of_step
+#print axioms DenseMcsp.exists_minimal
+#print axioms DenseMcsp.Minimal.improve
+#print axioms DenseMcsp.op_class
+#print axioms DenseMcsp.frag_block_pass
+#print axioms DenseMcsp.case_source_priv
+#print axioms DenseMcsp.Plan.computes_over
+#print axioms DenseMcsp.Minimal.improve_over
+#print axioms DenseMcsp.gate_fix_simp
+#print axioms DenseMcsp.case_shared_sum
+#print axioms DenseMcsp.gate_xy_simp
+#print axioms DenseMcsp.case_sum_abstract
+#print axioms DenseMcsp.case_product_xor
+#print axioms DenseMcsp.priv_is_and
+#print axioms DenseMcsp.case_sum_priv
+#print axioms DenseMcsp.gate_fix_x
+#print axioms DenseMcsp.gate_lin_simp
+#print axioms DenseMcsp.case_product_reader
+#print axioms DenseMcsp.gate_fix_simp2
+#print axioms DenseMcsp.frag_bp
+#print axioms DenseMcsp.fold_plan
+#print axioms DenseMcsp.case_distinct_ordinary
+#print axioms DenseMcsp.dead_plan
+#print axioms DenseMcsp.case_distinct_xor
+#print axioms DenseMcsp.off_line
+#print axioms DenseMcsp.case_line_x
+#print axioms DenseMcsp.case_line_diag
+#print axioms DenseMcsp.case_two_ands
+#print axioms DenseMcsp.case_distinct_and
+#print axioms DenseMcsp.frag_bp_c
+#print axioms DenseMcsp.case_source_readers
+#print axioms DenseMcsp.inl_minimal
+#print axioms DenseMcsp.inl_no_lit_reader
+#print axioms DenseMcsp.Frag.of_inl
+#print axioms DenseMcsp.stepLemma_of_minimal
+#print axioms DenseMcsp.minimalStep_of_inl
+#print axioms DenseMcsp.Minimal.gate_class
+#print axioms DenseMcsp.Minimal.priv_class
+#print axioms DenseMcsp.Minimal.priv_arg
+#print axioms DenseMcsp.Minimal.gate_args
+#print axioms DenseMcsp.Minimal.no_dead
+#print axioms DenseMcsp.final_of_xor_nodes
+#print axioms DenseMcsp.Minimal.exists_and_priv
+#print axioms DenseMcsp.Plan.reorder
+#print axioms DenseMcsp.XTree.value
+#print axioms DenseMcsp.lsum_form
+#print axioms DenseMcsp.XTree.length_gates
+#print axioms DenseMcsp.exists_reduced
+#print axioms DenseMcsp.lsum_erase
+#print axioms DenseMcsp.reduced_length_le
+#print axioms DenseMcsp.reduced_mem
+#print axioms DenseMcsp.swapGate_eval
+#print axioms DenseMcsp.swapGate_eval'
+#print axioms DenseMcsp.holds_unique_rank
+#print axioms DenseMcsp.Instr.eval_congr_uses
+#print axioms DenseMcsp.reverse_plan
+#print axioms DenseMcsp.XPath.pathData
+#print axioms DenseMcsp.pathData_step
+#print axioms DenseMcsp.XTree.value_form
+#print axioms DenseMcsp.XPath.rooted
+#print axioms DenseMcsp.shape_step
+#print axioms DenseMcsp.XTree.mem_of_dep
+#print axioms DenseMcsp.Plan.reorder_acyclic
+#print axioms DenseMcsp.Recover.good
+#print axioms DenseMcsp.Recover.computes
+#print axioms DenseMcsp.Recover.price_le
+#print axioms DenseMcsp.Recover.nPriv_le
+#print axioms DenseMcsp.Recover.transport
+#print axioms DenseMcsp.Recover.of_tree
+#print axioms DenseMcsp.Recover.lift
+#print axioms DenseMcsp.expose_two
+#print axioms DenseMcsp.Plan.reorder_pos
+#print axioms DenseMcsp.expose_one
+#print axioms DenseMcsp.exists_tree
+#print axioms DenseMcsp.treeInv_disjoint
+#print axioms DenseMcsp.Minimal.not_const
+#print axioms DenseMcsp.Minimal.not_twin
+#print axioms DenseMcsp.lsum_eq_of_members
+#print axioms DenseMcsp.zero_lits
+#print axioms DenseMcsp.exists_chosen
+#print axioms DenseMcsp.before_chosen
+#print axioms DenseMcsp.trees_below_chosen
+#print axioms DenseMcsp.tree_data
+#print axioms DenseMcsp.trees_differ
+#print axioms DenseMcsp.expose_arg
+#print axioms DenseMcsp.expose_pair_aux
+#print axioms DenseMcsp.expose_pair
+#print axioms DenseMcsp.Frag.of_price_le
+#print axioms DenseMcsp.Minimal.of_le
+#print axioms DenseMcsp.normalize
+#print axioms DenseMcsp.Minimal.order_gate
+#print axioms DenseMcsp.expose_args
+#print axioms DenseMcsp.reader_shape
+#print axioms DenseMcsp.dispatch_priv
+#print axioms DenseMcsp.dispatch_xor
+#print axioms DenseMcsp.out_not_src
+#print axioms DenseMcsp.Minimal.reaches_out
+#print axioms DenseMcsp.Minimal.source_other_reader
+#print axioms DenseMcsp.and_shared_and
+#print axioms DenseMcsp.and_shared_xor
+#print axioms DenseMcsp.factor_of_not_varies
+#print axioms DenseMcsp.Minimal.second_varies
+#print axioms DenseMcsp.and_distinct
+#print axioms DenseMcsp.and_two_readers
+#print axioms DenseMcsp.and_core
+#print axioms DenseMcsp.dispatch_and
+#print axioms DenseMcsp.dispatch
+#print axioms DenseMcsp.minimalStep
+#print axioms DenseMcsp.stepLemma
+#print axioms DenseMcsp.exactTree
+#print axioms DenseMcsp.descCount_le
+#print axioms DenseMcsp.card_descSet
+#print axioms DenseMcsp.circuit_eval_gval
+#print axioms DenseMcsp.runG_take
+#print axioms DenseMcsp.vis_all
+#print axioms DenseMcsp.circuit_desc
+#print axioms DenseMcsp.circuit_cover
+#print axioms DenseMcsp.rare_bound
+#print axioms DenseMcsp.card_mcsp_le
+#print axioms DenseMcsp.load_tail
+#print axioms DenseMcsp.rank_step
+#print axioms DenseMcsp.rank_step_invariant
+#print axioms DenseMcsp.inv_step
+#print axioms DenseMcsp.card_mul_eq_sum
+#print axioms DenseMcsp.gs_top_of_good
+#print axioms DenseMcsp.rank_rows_failure
+#print axioms DenseMcsp.ann_finrank_le
+#print axioms DenseMcsp.good_bad_card_le
+#print axioms DenseMcsp.rank_rows_condenser
+#print axioms DenseMcsp.fiber_card_of_surj
+#print axioms DenseMcsp.cell_mass_of_cover
+#print axioms DenseMcsp.U_fiber
+#print axioms DenseMcsp.reduce_system
+#print axioms DenseMcsp.fraction_not_onto
+#print axioms DenseMcsp.marks_span_top
+#print axioms DenseMcsp.dataMap_apply
+#print axioms DenseMcsp.exists_marks
+#print axioms DenseMcsp.unbalanced_shifts
+#print axioms DenseMcsp.load_eq
+#print axioms DenseMcsp.card_le_of_real
+#print axioms DenseMcsp.coverage_count
+#print axioms DenseMcsp.fiber_dataMap
+#print axioms DenseMcsp.preimage_card_of_surj
+#print axioms DenseMcsp.parity_onto
+#print axioms DenseMcsp.triangular_onto
+#print axioms DenseMcsp.card_perp_mul
+#print axioms DenseMcsp.exists_perp_of_not_onto
+#print axioms DenseMcsp.bad_projection
+#print axioms DenseMcsp.lower_tail
+#print axioms DenseMcsp.miss_card
+#print axioms DenseMcsp.seq_union
+#print axioms DenseMcsp.runProg_dot
+#print axioms DenseMcsp.transProg_length
+#print axioms DenseMcsp.failure_arith
+#print axioms DenseMcsp.weight_tail
+#print axioms DenseMcsp.none_tail
+#print axioms DenseMcsp.mix_sign_sum
+#print axioms DenseMcsp.sgn_add
+#print axioms DenseMcsp.pair_count
+#print axioms DenseMcsp.one_count
+#print axioms DenseMcsp.S_le
+#print axioms DenseMcsp.S_nonneg
+#print axioms DenseMcsp.exp_gamma_le
+#print axioms DenseMcsp.exists_wiring
+#print axioms DenseMcsp.wiring_numeric
+#print axioms DenseMcsp.exists_sparse
+#print axioms DenseMcsp.sparse_term
+#print axioms DenseMcsp.choose_le_exp_pow
+#print axioms DenseMcsp.code_step
+#print axioms DenseMcsp.zvec_weight
+#print axioms DenseMcsp.step_cost
+#print axioms DenseMcsp.sparse_cost
+#print axioms DenseMcsp.mix_cost
+#print axioms DenseMcsp.codeAt_pow
+#print axioms DenseMcsp.stepMap_add
+#print axioms DenseMcsp.codeAtT_pow
+#print axioms DenseMcsp.transp_comp
+#print axioms DenseMcsp.transp_append
+#print axioms DenseMcsp.transp_mix_cost
+#print axioms DenseMcsp.transp_sparse_cost
+#print axioms DenseMcsp.stack_injective
+#print axioms DenseMcsp.finrank_Wsub_le
+#print axioms DenseMcsp.final_family
+#print axioms DenseMcsp.exists_coord_basis
+#print axioms DenseMcsp.reused_matrix
+#print axioms DenseMcsp.group_dim_tail
+#print axioms DenseMcsp.dim_ge_hits
+#print axioms DenseMcsp.stage_fail
+#print axioms DenseMcsp.finrank_Wg
+#print axioms DenseMcsp.joint_onto
+#print axioms DenseMcsp.stage_block
+#print axioms DenseMcsp.block_dim_tail
+#print axioms DenseMcsp.lemma9_core
+#print axioms DenseMcsp.stage_hstage
+#print axioms DenseMcsp.lemma9_condenser
+#print axioms DenseMcsp.condenser_of_injective
+#print axioms DenseMcsp.hascost_store
+#print axioms DenseMcsp.allBits'
+#print axioms DenseMcsp.Store.bulk_sets
+#print axioms DenseMcsp.coverage_final
+#print axioms DenseMcsp.nu_of_parts
+#print axioms DenseMcsp.table_store
+#print axioms DenseMcsp.lookup_bits
+#print axioms DenseMcsp.select_store
+#print axioms DenseMcsp.tab_mcsp
+#print axioms DenseMcsp.adrEquiv
+#print axioms DenseMcsp.nu_from_seeded
+#print axioms DenseMcsp.SC.scatter
+#print axioms DenseMcsp.SC.comp
+#print axioms DenseMcsp.SC.pair
+#print axioms DenseMcsp.SC.and_layer
+#print axioms DenseMcsp.SC.sumFin
+#print axioms DenseMcsp.SC.hz_transp
+#print axioms DenseMcsp.Psi_transpose_apply
+#print axioms DenseMcsp.Psi_transpose_concrete
+#print axioms DenseMcsp.blockSpec_offC
+#print axioms DenseMcsp.SC.sumType
+#print axioms DenseMcsp.SC.scatterZ
+#print axioms DenseMcsp.stage_part
+#print axioms DenseMcsp.final_part
+#print axioms DenseMcsp.pm_full
+#print axioms DenseMcsp.CondenserProp.reindex
+#print axioms DenseMcsp.seeded_data
+#print axioms DenseMcsp.pmFormula_xFull
+#print axioms DenseMcsp.lemma9_codes
+#print axioms DenseMcsp.lemma9_final_code
+#print axioms DenseMcsp.SC.pad
+#print axioms DenseMcsp.eps_bound
+#print axioms DenseMcsp.lemma9_inst
+#print axioms DenseMcsp.Tpar_le
+#print axioms DenseMcsp.gate_count_le
+#print axioms DenseMcsp.E4
+#print axioms DenseMcsp.Lay.alpha_le
+#print axioms DenseMcsp.law_core
+#print axioms DenseMcsp.lemma9_inst'
+#print axioms DenseMcsp.commonLaw
+#print axioms DenseMcsp.main_three_unconditional
+#print axioms DenseMcsp.main_dense_unconditional
+#print axioms DenseMcsp.main_three_third_unconditional
+#print axioms DenseMcsp.main_dense_third_unconditional
+#print axioms DenseMcsp.wide_slack
+#print axioms DenseMcsp.wide_threshold
+#print axioms DenseMcsp.main_three_wide
+#print axioms DenseMcsp.main_three_third_wide
+#print axioms DenseMcsp.clog_w_le
+#print axioms DenseMcsp.wp_of
+#print axioms DenseMcsp.wide_core
+#print axioms DenseMcsp.WP.wide_store
+#print axioms DenseMcsp.WP.wide_cost_le
+#print axioms DenseMcsp.WP.rowcost_le
+#print axioms DenseMcsp.gate_count_wide
+#print axioms DenseMcsp.law_core_wide
+#print axioms DenseMcsp.wideLaw
+#print axioms DenseMcsp.main_three_wide_unconditional
+#print axioms DenseMcsp.main_three_third_wide_unconditional
+
+/- Check every theorem compiled in this project, including private lemmas.
+   The scope is determined by the defining module, independently of namespaces. -/
+open Lean in
+run_cmd do
+  let env ← getEnv
+  let allowed := [`propext, `Classical.choice, `Quot.sound]
+  let mut modules : Nat := 0
+  let mut checked : Nat := 0
+  for mod in env.header.modules, data in env.header.moduleData do
+    unless (`DenseMcsp).isPrefixOf mod.module do continue
+    modules := modules + 1
+    for ci in data.constants do
+      if let .axiomInfo _ := ci then
+        throwError "Unexpected axiom {ci.name} in {mod.module}"
+      unless ci.isTheorem do continue
+      for ax in ← collectAxioms ci.name do
+        unless allowed.contains ax do
+          throwError "{ci.name} in {mod.module} depends on {ax}"
+      checked := checked + 1
+  if checked == 0 then throwError "No DenseMcsp theorems found"
+  logInfo m!"Checked axiom dependencies of {checked} theorems in {modules} modules"
+

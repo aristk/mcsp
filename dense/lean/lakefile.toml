@@ -1,0 +1,28 @@
+name = "dense-mcsp"
+version = "0.1.0"
+defaultTargets = ["DenseMcsp"]
+# Silences the module-system warning for Mathlib imports. Lake 4.37.1 doubles its copies
+# in the .trace files with every import level (657 MB per module at depth 20).
+allowNonModules = true
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+# Circuit model of Kavanagh, "Randomized circuit lower bounds for dense MCSP",
+# release v1.0.0 (Apache 2.0). We use Research.Foundations.B2 and the lookup circuits
+# in Research.Circuits.LookupBank and Research.Circuits.MultiLookup.
+[[require]]
+name = "Research"
+git = "https://github.com/jwekavanagh/randomized-mcsp-circuit-lower-bounds"
+rev = "dcf6f821932d84d6161cbb7a97b8e859e6576989"
+
+# Mathlib last, so that its pins of the shared dependencies take precedence.
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.37.1"
+
+[[lean_lib]]
+name = "DenseMcsp"
