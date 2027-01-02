@@ -1,9 +1,10 @@
 MCSP
-Copyright 2026 Arist Kojevnikov
+Copyright 2026-2027 Arist Kojevnikov
 
-The paper in dense/dense-mcsp.tex and dense/dense-mcsp.pdf, including
-the author's figures, is licensed under Creative Commons Attribution
-4.0 International (CC BY 4.0). See LICENSES/CC-BY-4.0.txt.
+The papers in dense/dense-mcsp.tex, dense/dense-mcsp.pdf,
+superlinear/superlinear-mcsp.tex and superlinear/superlinear-mcsp.pdf,
+including the author's figures, are licensed under Creative Commons
+Attribution 4.0 International (CC BY 4.0). See LICENSES/CC-BY-4.0.txt.
 https://creativecommons.org/licenses/by/4.0/
 
 The Lean code, Python checks, project configuration and accompanying
@@ -17,6 +18,9 @@ from the following work, version 1.0.0.
 
 Randomized Circuit Lower Bounds for Dense MCSP
 Copyright 2026 James W. E. Kavanagh
+
+The file superlinear/lean/compat/Research/lakefile.toml adapts the
+Lake configuration of that release to enable allowNonModules.
 
 Kavanagh's original Lean code, verification scripts and project
 configuration are licensed under the Apache License, Version 2.0.

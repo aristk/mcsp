@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "Please cite the preprint when using these Lean proofs or Python checks."
+type: software
+title: "A Superlinear Circuit Lower Bound for the Minimum Circuit Size Problem"
+authors:
+  - family-names: Kojevnikov
+    given-names: Arist
+    orcid: "https://orcid.org/0009-0008-3261-939X"
+repository-code: "https://github.com/aristk/mcsp"
+version: "0.1.0"
+doi: "10.5281/zenodo.25897158"
+license: Apache-2.0
+abstract: "Lean 4 proofs and Python checks for the superlinear lower bound for deterministic circuits solving Gap-MCSP over the full binary basis. The formalization covers Theorem 1, Lemma 2, Corollaries 4 and 5, the depth bounds in Appendix A.4 and the Hamming relaxation."
+keywords:
+  - Circuit complexity
+  - Circuit lower bounds
+  - Minimum Circuit Size Problem
+  - Gap-MCSP
+  - MCSP
+  - Lean 4
+  - Formal verification
+preferred-citation:
+  type: unpublished
+  status: preprint
+  title: "A Superlinear Circuit Lower Bound for the Minimum Circuit Size Problem"
+  authors:
+    - family-names: Kojevnikov
+      given-names: Arist
+      orcid: "https://orcid.org/0009-0008-3261-939X"
+  year: 2027
+  version: "0.1.0"
+  publisher:
+    name: Zenodo
+  doi: "10.5281/zenodo.25897158"
+  url: "https://doi.org/10.5281/zenodo.25897158"
+  license: CC-BY-4.0

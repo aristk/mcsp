@@ -1,0 +1,23 @@
+# Kavanagh, Randomized Circuit Lower Bounds for Dense MCSP, v1.0.0.
+# Copyright 2026 James W. E. Kavanagh. Licensed under Apache 2.0.
+# Same configuration as dcf6f821932d84d6161cbb7a97b8e859e6576989, with
+# allowNonModules enabled for imports into the upstream non-module files.
+name = "Research"
+version = "0.1.0"
+keywords = ["math"]
+defaultTargets = ["Research"]
+allowNonModules = true
+
+[leanOptions]
+pp.unicode.fun = true # pretty-prints `fun a ↦ b`
+relaxedAutoImplicit = false
+weak.linter.mathlibStandardSet = true
+maxSynthPendingDepth = 3
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.37.0-rc1"
+
+[[lean_lib]]
+name = "Research"

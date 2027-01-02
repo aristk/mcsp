@@ -1,0 +1,20 @@
+name = "superlinear-mcsp"
+version = "0.1.0"
+defaultTargets = ["SuperlinearMcsp"]
+allowNonModules = true
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+# Reuse the circuit model, encoding bounds and lookup construction from the
+# companion paper, including its pinned Research and Mathlib dependencies.
+# Keep the manifest's Research configFile override for Lake 4.37.1.
+# See compat/Research/lakefile.toml and README.md.
+[[require]]
+name = "dense-mcsp"
+path = "../../dense/lean"
+
+[[lean_lib]]
+name = "SuperlinearMcsp"

@@ -1,0 +1,12 @@
+# Local LaTeX builds. The paper PDF is part of the distribution.
+/superlinear-mcsp.aux
+/superlinear-mcsp.fdb_latexmk
+/superlinear-mcsp.fls
+/superlinear-mcsp.log
+/superlinear-mcsp.out
+/superlinear-mcsp.synctex.gz
+/superlinear-mcsp.xdv
+
+# Local Python checks.
+__pycache__/
+*.py[cod]

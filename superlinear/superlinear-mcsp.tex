@@ -1,0 +1,1503 @@
+% Build with tectonic superlinear-mcsp.tex or run pdflatex superlinear-mcsp.tex until references settle.
+% Copyright (c) 2026--2027 Arist Kojevnikov. Text and original figures licensed under
+% Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
+\documentclass[11pt,a4paper]{article}
+\newcommand{\DoNotLoadEpstopdf}{}
+\usepackage[margin=26mm,top=25mm,bottom=26mm,footskip=12mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\IfFileExists{microtype.sty}{\usepackage[expansion=false]{microtype}}{}
+\usepackage{amsmath,amssymb,amsthm,booktabs,xcolor,enumitem,tikz}
+\IfFileExists{needspace.sty}{\usepackage{needspace}}{%
+  \newcommand{\Needspace}[1]{\par
+    \ifdim\pagegoal<\maxdimen
+      \ifdim\dimexpr\pagegoal-\pagetotal\relax<##1\relax\newpage\fi
+    \fi}%
+  \let\needspace\Needspace
+}
+\usetikzlibrary{arrows.meta}
+\newcommand{\papertitle}{A Superlinear Circuit Lower Bound for the Minimum Circuit Size Problem}
+\newcommand{\paperauthor}{Arist Kojevnikov}
+\newcommand{\paperdate}{1 January 2027}
+\newcommand*{\paperdoi}{10.5281/zenodo.25897158}
+\definecolor{link}{RGB}{24,56,123}
+\definecolor{accent}{RGB}{0,96,98}
+\usepackage[unicode,colorlinks,allcolors=link,
+  pdftitle={\papertitle},pdfauthor={\paperauthor},
+  pdfsubject={Superlinear deterministic circuit lower bounds for the Minimum Circuit Size Problem over the full binary basis},
+  pdfkeywords={circuit complexity, MCSP, Gap-MCSP, circuit lower bounds, permutations, diagonalization},
+  pdflang={en},bookmarksopen,bookmarksopenlevel=1]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\newcommand{\F}{\mathbb F_2}
+\newcommand{\B}{B_2}
+\newcommand{\MC}{\mathsf{MCSP}}
+\newcommand{\E}{\mathbb E}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\floor}[1]{\lfloor #1\rfloor}
+\newcommand{\ceil}[1]{\lceil #1\rceil}
+\newcommand{\poly}{\operatorname{poly}}
+\newcommand{\plog}{\operatorname{polylog}}
+\newcommand{\wt}{\operatorname{wt}}
+\newcommand{\dist}{\operatorname{dist}}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\xor}{\mathbin{\oplus}}
+\newcommand{\step}[1]{\par\medskip\needspace{3\baselineskip}\noindent\textbf{#1}\enspace\ignorespaces}
+\setlist{leftmargin=1.6em,topsep=4pt,itemsep=3pt,parsep=0pt}
+\setlength{\parindent}{1.2em}
+\setlength{\parskip}{1.5pt plus .6pt minus .4pt}
+\setlength{\emergencystretch}{1.4em}
+\clubpenalty=9000
+\widowpenalty=9000
+\displaywidowpenalty=9000
+\raggedbottom
+\pagestyle{plain}
+\title{A Superlinear Circuit Lower Bound for the\\Minimum Circuit Size Problem}
+\author{\paperauthor\thanks{ORCID \href{https://orcid.org/0009-0008-3261-939X}{0009-0008-3261-939X}.
+This preprint is licensed under \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}; accompanying code uses the \href{https://www.apache.org/licenses/LICENSE-2.0}{Apache License 2.0}.
+See Appendix~\ref{app:checks} for verification scope and use of AI.}}
+\date{Version 0.1.0, \paperdate\enspace\textperiodcentered\enspace\href{https://doi.org/\paperdoi}{DOI \paperdoi}}
+\makeatletter
+\renewcommand{\@maketitle}{%
+  \begingroup\centering
+  {\LARGE\@title\par}
+  \vspace{.9em}
+  {\large\@author\par}
+  \vspace{.45em}
+  \@date\par
+  \endgroup
+  \smallskip}
+\makeatother
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Given one Boolean truth table of length $N=2^n$, decide whether a circuit with at most $\floor{N/(2n)}$ gates computes it. We give a proof that every deterministic circuit for this decision problem needs $\Omega(N(\log N)^\sigma)$ gates for an absolute $\sigma>0$. Both circuits may use all binary Boolean operations, unrestricted fan-out and arbitrary depth. The bound persists if acceptance is required only for tables with an inner circuit meeting the size threshold at depth $n-\log\log n+O(1)$. The bound holds at every fixed fraction strictly between zero and one of $N/n$, even with a small multiplicative gap. We also treat thresholds approaching $N/n$, verifiers with restricted accepting counts and randomized circuits with few distinct acceptance probabilities. The key is a lower bound for any sufficiently small set of pairs of lists containing every pair related by a permutation. We recover an exact test for routing data from a circuit for such a set. A diagonal argument then rules out a cheap test. The proof includes both steps.
+\end{abstract}
+
+\section{Which circuit is large?}\label{sec:intro}
+
+Fix $N=2^n$. The \emph{inner} circuit has $n$ address inputs and one output. Write $C(X)$ for its minimum gate count when it must return $X_i$ on address $i$. The \emph{outer} circuit has all $N$ bits of $X$ as inputs and one output. For example, the function
+\[
+             X\longmapsto [C(X)\le \floor{N/(2n)}]
+\]
+has no other input. The lower bound concerns the number of gates of the outer circuit.
+
+Both circuits are nonuniform acyclic circuits over $\B$. Each gate costs one and computes any of the sixteen functions of two earlier signals, which may coincide. Constants, inputs and fan-out are free. The output is a single wire (allowing a free output negation changes the size by at most one, and internal negations can be absorbed into the gates). Addresses are binary integers. Any fixed order of the table inputs is equivalent by rewiring. All logarithms are binary, $[k]=\{0,\ldots,k-1\}$, and brackets denote indicators.
+
+\begin{theorem}\label{th:main}
+There are absolute constants $\sigma,B_*>0$ with the following property. For $0<c<1$ put $m=\min(c,1-c)$, $\lambda=2^{-272}$ and
+\[
+          a=\floor{cN/n},\qquad b=\floor{(c+\lambda m)N/n}.
+\]
+For all sufficiently large $n$ and all $c$ with $mn\ge B_*\log n$, every deterministic outer circuit accepting all $X$ with $C(X)\le a$ and rejecting all $X$ with $C(X)>b$ has size $\Omega(mN n^\sigma)$. In particular the bound is $\Omega_c(N(\log N)^\sigma)$ for every fixed $0<c<1$.
+\end{theorem}
+
+This covers every exact threshold between $a$ and $b$. In ordinary $\MC$~\cite{KC}, the threshold $s$ is also part of the input in binary, giving input length $N+O(n)$; fixing those input bits to $\floor{N/(2n)}$ cannot increase the gate count.
+
+\step{Where the difficulty lies.}
+Write the same list of words twice in different orders. An inner circuit can store the list once if it also stores the permutation of its addresses. We use this observation to force the outer circuit to accept many pairs of lists. Counting the possible inner circuits limits the total number of pairs it may accept.
+
+The outer circuit can accept pairs that fail to match. It could, for instance, accept every pair with one damaged word. Nothing says it can recognize a permutation. Our main step converts this weak information into a test for a specified permutation with data attached to every address. We first bound the number of incorrect records on \emph{each} accepted input. To cancel the errors in characteristic two, it suffices to check a partial matching.
+
+\step{Guide to the proof.}
+Section~\ref{sec:table} gives the entire reduction from one truth table. It also gives an explicit restriction for $c=1/2$ and bounds the depth of the inner circuits that suffice. The rest of the argument has two parts.
+\begin{enumerate}
+\item Sections~\ref{sec:test}--\ref{sec:long} turn a sparse relation containing all permutations into an exact parity test for routing. The proof uses elementary constructions from Appendix~\ref{app:tools}. Readers interested in the reduction can stop at Proposition~\ref{prop:transfer}.
+\item Sections~\ref{sec:simulation}--\ref{sec:iteration} prove the required lower bound for routing. A short test would let a network check a computation that evaluates that very network with its answer complemented. Sections~\ref{sec:simulation} and~\ref{sec:budget} give the diagonal argument assuming a compression lemma. Sections~\ref{sec:identity}--\ref{sec:iteration} prove the lemma.
+\end{enumerate}
+
+\step{Related work and scope.}
+The dense bounds of Kavanagh~\cite{KavDense} and Kojevnikov~\cite[Theorem~1]{Dense} allow randomized outer circuits. At $c=0.99935$ the deterministic instance of the latter bound is linear. Theorem~\ref{th:main} gives a superlinear bound on that slice. The unrestricted randomized case, arbitrary existential witnesses and $c=1$ remain open. Corollary~\ref{cor:witness} treats bounded ambiguity, and Appendix~\ref{app:counts} treats disjoint sets of witness counts or residues and gives a randomized consequence.
+
+The diagonalization uses distributed evaluation~\cite{Ham} and the two identities of Williams~\cite[Lemmas~6.1 and 7.2]{Williams}. The two-wire identity, the placements and the three-stage sort adapt constructions of Chukhin~\cite[Lemmas~2.1, 2.3 and 3.2]{Chukhin}. All required statements are proved directly below for binary circuits.
+
+\section{One table containing two lists}\label{sec:table}
+
+Let $k=2^h$, $w$ be a word length, $T=kw$ and $V=\{0,1\}^T$. Regard a member of $V$ as a list of $k$ words. A relation $R\subseteq V^2$ \emph{contains all permutations} if
+\[
+  \big(\exists\,\pi\text{ a permutation of }[k]\quad
+             \forall i\in[k]\quad x_i=y_{\pi(i)}\big)
+             \ \Longrightarrow\ (x,y)\in R .
+\]
+Repeated words are allowed. A \emph{parity test} for a Boolean function $f$ is a binary circuit $B$ such that $f(x)=\bigoplus_z B(x,z)$, where $z$ ranges over all assignments to a specified list of auxiliary bits. Its cost includes gates and auxiliary bits. An ordinary circuit has no auxiliary bits. We charge the primary inputs separately when needed.
+
+\needspace{8\baselineskip}
+\begin{lemma}[Sparse relations containing permutations]\label{lem:relation}
+Let $\eps=2^{-264}$ and $K=2^{267}$. There exist absolute constants $c_0,\sigma>0$ such that for every sufficiently large $h$, every $w\ge Kh$, and every $R$ containing all permutations with $|R|\le 2^{(1+\eps)T}$, any parity test for its indicator of cost $S$ satisfies
+\begin{equation}\label{eq:relation}
+                   S+kw\ \ge\ c_0 k h^{1+\sigma}.
+\end{equation}
+\end{lemma}
+
+The powers of two leave room at each step. The error budget $\theta=2^{-20}$ allows a density loss $\delta=2^{-85}$ in Section~\ref{sec:unions}, then $\eps=2^{-264}$ for the relation and $\lambda=\eps/256$ for the gap. The choice $K=8/\eps$ ensures $\eps T\ge8kh$ in the union bound of Section~\ref{sec:anchors}.
+
+The additive term pays for the entries of the two lists. For instance, take $w=Kh$ and let $R$ mean that every word of $y$ occurs somewhere in $x$, ignoring multiplicity. There are at most $2^T k^k$ pairs, which meets the lemma's bound. Here $kw=O(kh)$, so the lemma gives a superlinear lower bound in the bit length. In the application to $\MC$, the set $R$ need not have such a simple description.
+
+\subsection{Two estimates with the same leading constant}
+
+\begin{lemma}\label{lem:tables}
+If $n+s+2\le N$, the number of tables with $C(X)\le s$ is at most $2^{sn+6s+2n}$. For each $0\le M\le N$, any string of $M$ bits can be read by an $n$-bit address, returning zero outside $[M]$, at cost
+\[
+                 M/n+O(N\log n/n^2)
+\]
+and depth at most $n+O(\log n)$.
+\end{lemma}
+
+\begin{proof}
+We use Shannon's counting method~\cite{Shannon} and Lupanov's synthesis~\cite{Lupanov}. Delete dead gates. For a circuit with $j\ge1$ gates, start at the output and visit the two arguments in a fixed order, depth first. Record the four bits of each gate and one bit per argument saying whether it discovers a new gate. Exactly $j-1$ of the $2j$ arguments discover one. The remaining $j+1$ arguments refer to an input, a constant or a previously discovered gate. Thus
+\[
+              6j+(j+1)\ceil{\log(n+j+2)}
+\]
+bits suffice when $j$ is known. The ceiling is at most $n$. Including the $n+2\le 2^n$ zero-gate outputs, the count is at most
+\[
+             (s+1)2^{6s+(s+1)n}\le 2^{sn+6s+2n}.
+\]
+
+For storage take $\ell=\ceil{2\log n}$, $d=2^\ell$ and $v=n-4\ceil{\log n}$ for large $n$. Form all indicators of the low $\ell$ address bits and all indicators of the high $n-\ell$ bits. This costs $O(d+N/d)$ gates at depth $O(\log n)$. Indeed, recursively split an address in two and form all pairwise conjunctions of the two sets of indicators. The cost satisfies $A(r)\le 2^r+A(\floor{r/2})+A(\ceil{r/2})$.
+
+Divide the $d$ low indicators into groups of at most $v$, filling all but the last. Within each group form all subset ORs. Recursively split the group in half. Only subsets meeting both halves require a new gate. This takes at most $\ceil{d/v}2^v=O(N/n^3)$ gates at depth $O(\log n)$.
+
+Use only the first $\ceil{M/d}$ high addresses, padding the last block with zeros. For each, select one subset OR per group, take their OR and gate it by the high indicator. Take the OR of these answers. This returns zero outside $[M]$, also when $M=0$. The final assembly costs at most
+\[
+   \ceil{M/d}\big(\ceil{d/v}+2\big)
+        \le M/v+3M/d+d/v+3=M/n+O(N\log n/n^2).
+\]
+Balanced OR trees give total depth at most $n+O(\log n)$.
+\end{proof}
+
+In particular we can compute any map $[k]\to[k]$ with $k+O(k\log h/h)$ gates at depth $h+O(\log h)$ by applying the construction to its $h$ output bits in parallel.
+
+\subsection{The restriction}\label{sec:restrict}
+Allow $c$ in Theorem~\ref{th:main} to vary with $n$. Set
+\begin{equation}\label{eq:shape}
+\begin{aligned}
+ h&=\floor{\log(\lambda mN/n)}, & k&=2^h, & w&=\floor{(1-3\lambda)mN/k},\\
+ T&=kw, & F&=\floor{(c-m)N}, & M&=T+F.
+\end{aligned}
+\end{equation}
+Since $m\ge B_*\log n/n$, we have $h=n-O(\log n)$ uniformly. For large $n$, $\lambda mN/(2n)<k\le\lambda mN/n$ and
+\[
+     Kh\le n/(2\lambda)\le w\le 2n/\lambda,\qquad
+     mN/2\le T,\qquad M\le(c-3\lambda m)N .
+\]
+We have $M+T\le(c+m-6\lambda m)N\le N$. In the table, store each list by columns. Bit $j$ of word $i$ has offset $jk+i$ within its list. For $f\in\{0,1\}^F$ use
+\[
+          Z(x,y,f)= y\ \Vert\ x\ \Vert\ f\ \Vert\ 0^{N-M-T}.
+\]
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+  \node[anchor=east] at (-.15,.36) {Table};
+  \node[anchor=east] at (-.15,-.82) {Memory};
+  \fill[accent!11] (0,0) rectangle (8,.72);
+  \fill[black!5] (10.2,0) rectangle (12.9,.72);
+  \draw[thin] (0,0) rectangle (12.9,.72);
+  \foreach \x in {4,8,10.2} \draw[thin] (\x,0)--(\x,.72);
+  \node at (2,.36) {$y$ \quad $T$ bits};
+  \node at (6,.36) {$x$ \quad $T$ bits};
+  \node at (9.1,.36) {$f$};
+  \node at (11.55,.36) {zeroes};
+  \fill[accent!11] (0,-1.18) rectangle (4,-.46);
+  \draw[thin] (0,-1.18) rectangle (6.2,-.46);
+  \draw[thin] (4,-1.18)--(4,-.46);
+  \node at (2,-.82) {$y$};
+  \node at (5.1,-.82) {$f$};
+  \node[anchor=west] at (6.4,-.82) {$M$ bits, zero outside $[M]$};
+  \draw[-{Stealth[length=2mm]},thick,accent] (6,.77) -- (6,1.19)
+     -- (2,1.19) -- (2,.77);
+  \node[above,text=accent] at (4,1.19) {$(j,i)\mapsto(j-w,\pi(i))$};
+\end{tikzpicture}
+\caption{The inner circuit redirects the columns of $x$ to $y$. The filler moves left by $w$ columns with no change of row.}\label{fig:table}
+\end{figure}
+
+Suppose $x_i=y_{\pi(i)}$ for all $i$. Split the address $jk+i$ into its high $n-h$ bits $j$ and low $h$ bits $i$. Read the memory for $y\Vert f$ from Lemma~\ref{lem:tables}. Subtract $w$ from the column whenever $j\ge w$. Replace the row by $\pi(i)$ only for $w\le j<2w$. Thus for $j\ge2w$ the address drops by exactly $T$, even in a partial column of $f$. Including $\pi$ and the address logic, the cost is at most
+\begin{equation}\label{eq:inner}
+       M/n+k+C_1N\log n/n^2\le(c-\lambda m)N/n\le a .
+\end{equation}
+Here $C_1$ is absolute since $h\sim n$ uniformly. Take $B_*$ large enough that $C_1\log n\le\lambda mn$. The final slack $\lambda mN/n$ exceeds one, absorbing the floor in $a$.
+
+The address logic takes $O(\log n)$ gates even with a ripple borrow, since $n-h=O(\log n)$. The two lookups here are sequential. For the depth bound below we select the row in parallel with reading the data.
+
+\begin{proof}[Proof of Theorem~\ref{th:main} from Lemma~\ref{lem:relation}]
+Let $R_f^{\max}$ consist of the pairs with $C(Z(x,y,f))\le b$. Since $b\le N/n$, for large $n$ we have $n+b+2\le N$ and, by increasing $B_*$, $6b+2n+k+1\le2\lambda mN$. Distinct triples give distinct tables, so for a uniform $f$ Lemma~\ref{lem:tables} gives
+\begin{align*}
+ \log \E_f |R_f^{\max}| &\le nb+6b+2n-F\\
+ &\le T+4\lambda mN+6b+2n+k+1\le T+6\lambda mN\le (1+\eps/2)T .
+\end{align*}
+Here $T\ge(1-3\lambda)mN-k$ and $F\ge(c-m)N-1$. By Markov's inequality, all but a $2^{-\eps T/2}$ fraction of fillers satisfy $|R_f^{\max}|\le 2^{(1+\eps)T}$. Fix any such $f$. The same choice works for every completion of the promise and for the finite-field tests in Appendix~\ref{app:counts}.
+
+Restrict the outer circuit to this table format at no gate cost. Its accepted pairs form a subset of $R_f^{\max}$ containing all permutations by~\eqref{eq:inner}. Since $kw=O(kh)$, \eqref{eq:relation} gives $\Omega(k h^{1+\sigma})=\Omega(mN n^\sigma)$ gates uniformly.
+\end{proof}
+
+\step{Approaching the Shannon threshold.}
+At $c=1-1/\log n$ the bound is $\Omega(Nn^\sigma/\log n)$, hence $\Omega(Nn^{\sigma/2})$. More generally, $1-c=n^{-\delta}$ gives $\Omega(Nn^{\sigma-\delta})$ for $0<\delta<\min(1,\sigma)$. At $c=1$ the parameter $m$ vanishes.
+
+\begin{corollary}[Simultaneous restrictions]\label{cor:depth}
+The lower bound survives the following restrictions. Fix the last $N-M-T$ bits to zero. On this subcube require rejection if $C(X)>b$. It suffices to require acceptance only when $X=Z(x,y,f)$ for permuted lists $x,y$ and arbitrary $f$, and $X$ has a circuit of size at most $a$ and depth at most
+\[
+                        D=\floor{\log(cN/\log n)}+11 .
+\]
+When $c\le1/2$ there is no filler. For $c=1/2$ and $r=\ceil{\log n}$ the outer circuit can take just the $2kw$ bits of $y\Vert x$, with
+\[
+        k=2^{n-273-r},\qquad w=(2^{272}-3)2^r,\qquad
+        Z=y\Vert x\Vert 0^{3\lambda N}.
+\]
+\end{corollary}
+\begin{proof}
+The zero suffix is common to the entire restriction. The formulas follow by substitution. Appendix~\ref{app:depth} groups $\Theta(\log n)$ rows at a time to meet the depth bound, absorbing a logarithmic loss by decreasing the absolute exponent if necessary. Since $D\le n+8$ eventually, the conclusion also holds with that simpler cap. Applying a depth cap to the rejection threshold only adds required rejections.
+\end{proof}
+
+Appendix~\ref{app:matrix} gives a different restriction at $c=1/2$. Every table has weight $N/2$, and the same inputs yield lower bounds for several matrix problems.
+
+\begin{corollary}[Witnesses]\label{cor:witness}
+Use either the promises of Theorem~\ref{th:main} or those of Corollary~\ref{cor:depth}. Suppose an outer verifier with $G$ gates accepts a number of witnesses that is nonzero modulo $2^r$ on each required positive input and zero modulo $2^r$ on each required negative input, for an integer $r\ge1$. Then
+\[
+              2^r(G+1)=\Omega(mN n^\sigma).
+\]
+If each positive input has between one and $d$ accepting witnesses and each negative input has none, then $d(G+1)=\Omega(mN n^\sigma)$, even for growing $d$.
+\end{corollary}
+\begin{proof}
+If $u$ witness bits are unread, all counts are multiples of $2^u$. A positive input forces $u<r$. Delete these bits and decrease $r$ by $u$. At most $2G+1$ witness bits remain. For a count $A$, in $\F[t]$ we have
+\[
+ (1+t)^A\equiv (1+t)^{A\bmod 2^r}\pmod{t^{2^r}},
+ \qquad
+ \sum_{j=1}^{2^r-1}\binom Aj=[A\bmod 2^r\ne0]\quad\text{in }\F .
+\]
+Indeed the truncated polynomial has degree below $2^r$ and the sum of its nonconstant coefficients is its value at one minus its value at zero. Using auxiliary bits, guess a nonempty prefix of $2^r-1$ slots, encoded by monotone flags (ones followed by zeroes). Require strictly increasing accepting witnesses on this prefix and all-zero witnesses elsewhere. Each subset has one encoding. Verifier copies, comparisons, checks of flags and all auxiliary inputs together cost $O(2^r(G+1))$. Restrict this parity test as above and apply Lemma~\ref{lem:relation}. For ambiguity at most $d\ge1$, take $d<2^r\le2d$.
+\end{proof}
+
+Theorem~\ref{th:counts} in Appendix~\ref{app:counts} also covers some unbounded multiplicities, including arbitrary powers of two on positive inputs when negative inputs have no witnesses.
+
+\step{Allowing Hamming error in the inner circuit.}
+The proof only needs an upper bound on the number of tables the outer circuit may accept. For $0<\tau<1/2$, let $H_2(\tau)=-\tau\log\tau-(1-\tau)\log(1-\tau)$. Suppose $H_2(\tau)\le\lambda m$. Keep the positive inputs, but require rejection only if \emph{every} circuit of size at most $b$ disagrees with the table on more than $\tau N$ addresses. This relaxation also works with the simultaneous restrictions of Corollary~\ref{cor:depth} and the modular counts of Corollary~\ref{cor:witness}. Indeed, expand the permitted set of tables by Hamming balls of radius $\floor{\tau N}$. Each ball has size at most $2^{H_2(\tau)N}$ by the binomial estimate in Appendix~\ref{app:tools}. In the proof of Theorem~\ref{th:main} the term $6\lambda mN$ becomes at most $7\lambda mN$, and $14\lambda<\eps/2$ still suffices.
+
+\section{A test with few erroneous records}\label{sec:test}
+
+Sections~\ref{sec:test}--\ref{sec:iteration} prove Lemma~\ref{lem:relation}. Fix $h,w,R$ as there. For $a,p:[k]\to[k]$ and two lists $X,Y\in V$ define
+\begin{equation}\label{eq:route}
+         P_k(a,p,X,Y)=\prod_{j<k}[a_{p_j}=j]\,[X_{p_j}=Y_j].
+\end{equation}
+The first set of equalities alone forces $p$ and $a$ to be inverse permutations. Sender $i$ claims to send $X_i$ to $a_i$. Receiver $j$ expects $Y_j$ from $p_j$.
+
+A parity test can be used as a factor in a product of tests. For fixed common inputs, give each factor fresh auxiliary bits. Distributivity makes the sum over all those bits equal to the product of the answers. In particular a conjunction of a constant number of calls to $R$ costs $O(S)$ plus the cost of computing their arguments. We always reason about the \emph{value} of each factor after its private sum. The output of an individual call to $R$ is never used to form another call's arguments.
+
+\subsection{Four fixed lists}
+
+Take four pairs $Z_r=(u^r,v^r)$, $1\le r\le4$. Fix $u^1,u^2,v^3,v^4$ and supply the other lists as inputs. Record $\ell$ claims $B_{d_\ell}=C_\ell$, with the following table for $i<k$.
+\begin{equation}\label{eq:records}
+\begin{array}{ccll}
+\ell & d_\ell & \text{table entry } B_\ell & \text{claimed entry } C_\ell \\ \hline
+i   & p_i   & (a_i,X_i,u^1_i,u^2_i) & (i,Y_i,v^1_i,v^2_i)\\
+k+i & k+a_i & (k+p_i,0,v^3_i,v^4_i) & (k+i,0,u^3_i,u^4_i)
+\end{array}
+\end{equation}
+The first row checks~\eqref{eq:route} and routes two lists forward. The second routes the other two back. Thus all $2k$ records hold for exactly one choice of the supplied lists if $P_k=1$, and for none otherwise. Each failed record counts as one error.
+
+\begin{lemma}[Few errors]\label{lem:few}
+Set $\theta=2^{-20}$. For any alphabet $\mathcal A\subseteq\{0,1\}^w$ of size at most $2^{5h}$ there is a choice of the four fixed lists and a test of cost $O(S+kw)$ with these properties whenever $X\in\mathcal A^k$ and $Y$ is arbitrary.
+\begin{enumerate}
+\item The test accepts if all equalities in~\eqref{eq:records} hold.
+\item Every accepted input has at most $\theta k$ errors in~\eqref{eq:records}.
+\end{enumerate}
+\end{lemma}
+
+\subsection{One test on three pairs}\label{sec:masks}
+
+For fixed address lists $a,p$ take three pairs $Z=(x,y)$, $U=(u,v)$ and $W=(z,t)$. Give the words the labels
+\begin{equation}\label{eq:labels}
+                 L_i=(i,a_i,x_i),\qquad L'_j=(p_j,j,y_j).
+\end{equation}
+Call $j$ bad if $L_{p_j}\ne L'_j$.
+
+Write $+$ for bitwise addition in $\F$. Require $Z,U,W,U+W\in R$. For a mask $(B,C)$ of two indicator strings, write $u_Bz_{\bar B}$ for the string taking bits from $u$ on $B$ and from $z$ elsewhere. Test the splice
+\begin{equation}\label{eq:splice}
+                  (u_Bz_{\bar B},v_Ct_{\bar C})\in R
+\end{equation}
+in both orders of $U,W$ for each of the following masks.
+\begin{itemize}
+\item Use $Z$ itself and its images under the 48 permutations of Lemma~\ref{lem:mix}, applying each permutation within every word on both sides.
+\item Encode each label by Lemma~\ref{lem:code}. The length is $8(w+2h)\le9w$. Pad to $9w$ and take nine masks, one per $w$-bit piece, using the same piece number in every word on both sides.
+\end{itemize}
+This costs $4+2(1+48+9)=120$ calls and $O(kw)$ other gates. If $a,p$ are inverses and the three pairs agree under $p$, every call is a permutation pair.
+
+\subsection{Choosing the four lists}\label{sec:anchors}
+
+Write $M_0=2^T$ and $D=2^{\eps T}$, so $M_0\le |R|\le M_0D$. Call $(x,u,t)$ exceptional for $a,p$ if some $y,v,z$ pass the test with at least $\theta k/8$ bad positions. We will show that \emph{fewer than $M_0^3/D^{10}$ triples are exceptional} for each $a,p$. The same statement applies to the transpose of $R$.
+
+To see why this suffices, put $Z_0=Z_1+(X,Y)$. This pair needs no new guesses. Use the test five times as follows.
+\begin{equation}\label{eq:fixed}
+\begin{array}{ccll}
+\text{relation}&\text{addresses}&(Z,U,W)&\text{prescribed }(x,u,t)\\ \hline
+ R &(a,p)& (Z_1,Z_2,Z_3)&(u^1,u^2,v^3)\\
+ R &(a,p)& (Z_0,Z_2,Z_3)&(u^1+X,u^2,v^3)\\
+ R &(a,p)& (Z_2,Z_1,Z_3)&(u^2,u^1,v^3)\\
+ R^\top &(p,a)& (Z_3^\top,Z_4^\top,Z_1^\top)&(v^3,v^4,u^1)\\
+ R^\top &(p,a)& (Z_4^\top,Z_3^\top,Z_1^\top)&(v^4,v^3,u^1)
+\end{array}
+\end{equation}
+Transposition exchanges the two lists. On perfect records all 600 calls are permutation pairs.
+
+Choose $u^1,u^2,v^3,v^4$ independently and uniformly. For fixed $a,p,X$ each triple in the last column of~\eqref{eq:fixed} is uniform, since translation by $X$ is a bijection. Since $|\mathcal A|^k\le D$ and $k^k\le D$, a union bound over the five tests and all $a,p,X$ costs at most $5D^3/D^{10}<1$ for large $T$. Fix a choice avoiding every exception. This works for arbitrary $Y$ since exceptionality already allows every completion of the prescribed strings.
+
+If $j$ is good in the first three tests, the first row of~\eqref{eq:records} holds at $j$. In particular, adding the word equalities for $Z_0$ and $Z_1$ gives $X_{p_j}=Y_j$. Each failure in the second row is bad in one of the last two tests. Hence there are fewer than $5\theta k/8$ errors in total.
+
+It remains to prove the exceptional-triple bound. Suppose it fails for fixed $a,p$. Choose one offending completion for each exceptional triple. We obtain
+\begin{equation}\label{eq:triples}
+ \mathcal T\subseteq R^3,\quad |\mathcal T|\ge M_0^3/D^{10},\qquad
+       ((x,y),U,W)\longmapsto(x,u,t)\quad\text{injective on }\mathcal T .
+\end{equation}
+Every first pair has at least $\theta k/8$ bad positions, and its masks depend only on that pair and the fixed address lists.
+
+\section{Comparing any three masks}\label{sec:unions}
+
+Think of a triple in~\eqref{eq:triples} as an edge from $(x,y)$ to $(U,W)$. Put $\delta=2^{-85}$. Why compare three masks? Counting the splices bounds the change in the size of their union. Inclusion--exclusion then controls the weight of their XOR, the input to the linearity argument in Section~\ref{sec:coordinates}. We need many neighbors common to all three.
+
+\begin{lemma}\label{lem:neighbors}
+There is a family $\mathcal B$ of at least $2^{T-\delta^2T}$ first pairs with distinct $x$'s such that any three members, repetitions allowed, have at least $2^{2T-\delta T}$ common neighbors.
+\end{lemma}
+\begin{proof}
+Choose $\ell=2^{88}$ independent uniform elements of $R^2$ and keep their common neighbors on the left. The edge density is at least $D^{-13}$ by~\eqref{eq:triples}. By convexity of $s^\ell$, the expected number kept is at least $M_0 D^{-13\ell}$. A triple violating the condition has common neighborhood density below $2^{-\delta T}$. The expected number of such triples kept is at most
+\[
+             |R|^3 2^{-\ell\delta T}<1,\qquad \ell\delta=8 .
+\]
+Choose an outcome for which the number kept minus the number of bad triples is at least the expectation. Delete one vertex per bad triple. Since $13\ell\eps<\delta^2$, at least $2^{T-\delta^2T}$ vertices remain for large $T$. They have a common neighbor from the sample, so~\eqref{eq:triples} makes their $x$'s distinct.
+\end{proof}
+
+\subsection{The union estimate}
+
+Take three masks $(B_i,C_i)$ from members of $\mathcal B$, repeating masks if necessary. They may be permuted or encoded. Set $B_*=\bigcup_i B_i$ and $C_*=\bigcup_i C_i$. We claim that
+\begin{equation}\label{eq:union}
+                      \big||B_*|-|C_*|\big|\le 6\delta T .
+\end{equation}
+
+Let $\mathcal N$ be the set of common neighbors $(U,W)=((u,v),(z,t))$ of the three members. By Lemma~\ref{lem:neighbors}, $|\mathcal N|\ge 2^{(2-\delta)T}$. On this set $(u,t)$ determines $(U,W)$ by~\eqref{eq:triples}.
+
+For each neighbor consider four elements of $R$, each with a specified projection.
+\begin{itemize}
+\item For $i=1,2,3$ take the splice $J_i$ in~\eqref{eq:splice} with mask $(B_i,C_i)$. Its projection is $(u|_{B_i},t|_{\bar C_i})$. Given this projection, the reverse splice supplies the missing bits $u|_{\bar B_i},t|_{C_i}$.
+\item Take $J_4=U+W$ with projection $v+t$. Given this projection, $U$ supplies $u$ and determines $t$.
+\end{itemize}
+In each case, one more element of $R$ identifies the neighbor. Thus at most $|R|$ neighbors have any given projection.
+
+Fix $i$ and call the projection $\pi$. List the elements of $R$ with projection $p$ in a fixed order, and let $L(p)$ be the list length. Counting by projection gives
+\[
+  \sum_{n\in\mathcal N} L(\pi(J_i(n)))
+   =\sum_p |\{n\in\mathcal N:\pi(J_i(n))=p\}|\,L(p)
+   \le |R|\sum_p L(p)=|R|^2.
+\]
+Thus the mean list length for a uniform neighbor is at most $|R|^2/|\mathcal N|\le 2^{(\delta+2\eps)T}$.
+By Markov's inequality at least half the neighbors have all four list lengths at most $8\cdot 2^{(\delta+2\eps)T}$.
+
+Describe such a neighbor by $W$, $u|_{B_*}$, $v|_{\bar C_*}$ and the four list indices. The first three projections are known, so their indices recover the splices and hence $v|_{C_*}$. We now know $v+t$, so the fourth index recovers $U+W$ and hence $U$. Counting descriptions gives
+\begin{equation}\label{eq:visible}
+ \frac{|\mathcal N|}{2}\le |R|\,2^{|B_*|+T-|C_*|}
+                       \big(8\cdot 2^{(\delta+2\eps)T}\big)^4 .
+\end{equation}
+Taking logarithms in~\eqref{eq:visible} gives $|C_*|-|B_*|\le13+(5\delta+9\eps)T\le6\delta T$ for large $T$. Transpose the relation and interchange $U,W$ to obtain the opposite inequality.
+
+\subsection{From unions to sums}
+
+Write $(b_i,c_i)$ for the indicator strings of the masks and $\wt(x)$ for Hamming weight. At a point in zero, one, two or three of the $B_i$, direct substitution gives
+\[
+ \wt(b_1+b_2+b_3)
+       =4|B_*|-2\sum_{i<j}|B_i\cup B_j|+\sum_i |B_i|.
+\]
+For two sets the formula is $2|B_1\cup B_2|-|B_1|-|B_2|$. Consequently, for any two or three masks from $\mathcal B$,
+\begin{equation}\label{eq:xors}
+       \left|\wt\left(\sum_i b_i\right)-\wt\left(\sum_i c_i\right)\right|
+                    \le 256\delta T .
+\end{equation}
+The constant has slack since $(4+6+3)\cdot6<256$. The unencoded first pairs themselves are available as masks. This will let us add two arbitrary test points and compare the result with a third.
+
+\section{One permutation for all the masks}\label{sec:coordinates}
+
+We claim there is a permutation $f$ of the $T$ bit positions such that
+\begin{equation}\label{eq:common}
+                 \dist(b\circ f,c)\le 2^{17}\delta T
+                 \quad\text{for every mask }(b,c)\text{ from }\mathcal B .
+\end{equation}
+Here $\dist$ counts disagreements between two strings or two maps. The claim is simultaneous over the whole family. We first find a linear map, then show that almost all its rows select distinct individual bits.
+
+\subsection{Extending to the cube}
+For each $s\in V$ pick a closest first component $x_s$ of $\mathcal B$, set $g(s)$ equal to the corresponding second component, and let $e(s)=\dist(s,x_s)$. For uniform $s$,
+\begin{equation}\label{eq:nearest}
+                            \E e(s)\le\delta T .
+\end{equation}
+Put $\mu=\E e(s)$ and reveal the bits of $s$ one at a time. Flipping one bit changes the distance to the set by at most one. Thus, given any prefix, the two conditional means for the next bit differ by at most one. The change in the conditional mean is equally likely to be $a$ or $-a$ for some $0\le a\le1/2$. Its exponential moment at $t$ is $\cosh(ta)\le\exp(t^2/8)$ by comparing the power series. Iterating this conditional bound and using $\Pr[e(s)=0]\ge2^{-\delta^2T}$ gives
+\[
+  2^{-\delta^2T}\exp(t\mu)
+       \le \E\exp\big(t(\mu-e(s))\big)\le \exp(Tt^2/8).
+\]
+Taking $t=4\delta$ gives $\mu\le (2+\ln 2)\delta T/4\le\delta T$.
+
+\subsection{A linear map that works everywhere}
+For independent uniform $s,t$ apply~\eqref{eq:xors} to the pairs chosen for $s,t,s+t$. The weight on the left is at most $e(s)+e(t)+e(s+t)$. Thus
+\[
+                 \E\dist(g(s+t),g(s)+g(t))\le259\delta T .
+\]
+For one output bit $b(s)$ the BLR test~\cite{BLR} rejects with probability $\nu=\Pr[b(s+t)\ne b(s)+b(t)]$. The Fourier argument of Bellare et al.~\cite{BCHKS} gives a linear form with error at most $\nu$. Set $F(s)=(-1)^{b(s)}$ and $\widehat F(a)=\E_s F(s)(-1)^{a\cdot s}$. The $2^T$ characters form an orthonormal basis, since each nonconstant character has mean zero. Expanding in this basis gives
+\[
+ 1-2\nu=\E_{s,t} F(s)F(t)F(s+t)
+       =\sum_a\widehat F(a)^3
+       \le \max_a\widehat F(a)\sum_a\widehat F(a)^2
+       =\max_a\widehat F(a).
+\]
+The maximizing form has the stated error. Doing this for all coordinates yields a linear $L$ with $\E\dist(g(s),Ls)\le259\delta T$.
+
+Fix any mask $(b,c)$. Use~\eqref{eq:xors} on it and the pairs chosen for $s,s+b$. The left weight is at most $e(s)+e(s+b)$. Replace both occurrences of $g$ by $L$ and average over $s$. Since $Ls+L(s+b)=Lb$, the result is a bound for this particular mask. The two-mask version on $s,s+x$ gives a weight bound for every $x\in V$. In both cases the error is at most $(256+2+2\cdot259)\delta T$. Thus with $\zeta=2^{12}\delta$ we have
+\begin{equation}\label{eq:near-isometry}
+ \dist(Lb,c)\le\zeta T\quad\text{for every mask},\qquad
+ |\wt(Lx)-\wt(x)|\le\zeta T\quad\text{for every }x\in V .
+\end{equation}
+
+\subsection{Rounding to a permutation}
+Let $z$ rows of $L$ vanish and let $r$ rows have weight at least two. The uniform average of the second bound in~\eqref{eq:near-isometry} gives $z\le2\zeta T$. Now make the input bits independent with probability $1/4$ of a one. A row of weight $j$ has probability $(1-2^{-j})/2$ of returning one, by multiplying the expected signs. Hence
+\[
+           (T-z)/4+r/8\le\E\wt(Lx)\le T/4+\zeta T,
+           \qquad r\le12\zeta T .
+\]
+Change at most $14\zeta T$ rows to obtain a map $x\mapsto x\circ f_0$ selecting one input per row. Take $x$ to indicate the positions missed by $f_0$. Then $x\circ f_0=0$, so at most $15\zeta T$ positions are missed. Reassign that many repeated choices to the missed positions. The resulting permutation $f$ satisfies~\eqref{eq:common} since $30\zeta\le2^{17}\delta$.
+
+\subsection{Recovering whole words}\label{sec:words}
+
+Write a position as $(j,i)\in[k]\times[w]$. For a permutation $\tau$ from Lemma~\ref{lem:mix}, write $\bar\tau(j,i)=(j,\tau(i))$. The original mask $(x,y)$ and its permuted version both satisfy~\eqref{eq:common}. Comparing with $y\circ\bar\tau$ gives
+\[
+              \dist(x\circ\bar\tau\circ f,x\circ f\circ\bar\tau)
+                     \le 2^{18}\delta T .
+\]
+Use $x=x_s$ and then replace $x_s$ by uniform $s$, adding at most $2\delta T$ in expectation by~\eqref{eq:nearest}. Two distinct positions of $s$ disagree with probability one half. Consequently
+\[
+  \dist(\bar\tau f,f\bar\tau)\le 2^{20}\delta T,\qquad
+  D_*=\sum_\tau\dist(\bar\tau f,f\bar\tau)\le 2^{26}\delta T .
+\]
+For each $j$ color $i$ by the first coordinate of $f(j,i)$. Let $p_*(j)$ be a most frequent color. Each other color occupies at most half the positions. Every change of color along $\tau$ witnesses a failure to commute. By the first part of Lemma~\ref{lem:mix}, at most $10D_*$ positions in total have a color other than the chosen one.
+
+On the chosen color, the second coordinate is a partial injection for each $j$. Complete it to a permutation $\phi_j$ of $[w]$. Replacing $f(j,i)$ by $(p_*(j),\phi_j(i))$ changes at most $10D_*$ positions. The sum of commutation errors increases by at most $2\cdot48\cdot10D_*$. The second part of Lemma~\ref{lem:mix} gives
+\[
+              \sum_j\dist(\phi_j,\id)\le24(1+2\cdot48\cdot10)D_* .
+\]
+Thus $f$ agrees with $(j,i)\mapsto(p_*(j),i)$ except on at most $2^{15}D_*$ positions. We need no injectivity of $p_*$.
+
+\begin{proof}[Conclusion of Lemma~\ref{lem:few}]
+For each of the nine encoded masks, comparison using $p_*$ gives at most $2^{42}\delta T$ bit errors. If the left label at $p_*(j)$ equals the right label at $j$, their first fields force $p_*(j)=p_j$, so $j$ is good. Unequal labels differ in at least $2^{-12}w$ encoded positions by Lemma~\ref{lem:code}. Thus each first pair in $\mathcal B$ has at most
+\[
+                    \frac{9\cdot2^{42}\delta T}{2^{-12}w}<\frac{\theta k}{8}
+\]
+bad positions. This contradicts the choice of $\mathcal T$ and proves the exceptional-triple bound.
+\end{proof}
+
+\section{Cancelling every remaining error}\label{sec:repair}
+
+Guess the four missing lists and require acceptance in Lemma~\ref{lem:few}. Let $e_\ell=[B_{d_\ell}=C_\ell]$ as in~\eqref{eq:records} and $E=\{\ell:e_\ell=0\}$. Guess $I\subseteq J\subseteq[2k]$ with $|J|\le\theta k$. Check just the equalities in $I$. On acceptance $|E|\le\theta k$, so over the integers
+\begin{equation}\label{eq:cancel}
+ \sum_{|J|\le\theta k}\ \sum_{I\subseteq J}
+          (-1)^{|J\setminus I|}\prod_{\ell\in I}e_\ell
+ =\sum_{|J|\le\theta k}\prod_{\ell\in J}(e_\ell-1)
+ =\sum_{J\subseteq E}(-1)^{|J|}
+ =[E=\varnothing].
+\end{equation}
+For fixed $J$ a correct record in $J$ can be toggled in $I$, pairing opposite signs. Only subsets of the errors survive. In $\F$ all signs are one, so ordinary parity guesses suffice. With no errors the missing lists are unique.
+
+\Needspace{10\baselineskip}
+\subsection{One partial matching}\label{sec:matching}
+
+The first field of $C_\ell$ in~\eqref{eq:records} is the return address $\ell$. Thus $d_\ell$ may repeat on $J$, but the addresses on $I$ are distinct if all selected equalities hold.
+
+Guess a set $F$ of at most $\theta k$ table addresses. Use Lemma~\ref{lem:compact} to collect $(i,B_i)$ for $i\in F$ on the left and $(d_\ell,C_\ell)$ for $\ell\in I$ on the right, with $q=k/64$ slots per side. Pack the two addresses and a real-entry flag into $2h+3$ bits. Keep the three other fields separately and pad to $w$ bits. Set all four fields of a blank to zero.
+
+Call $P_q$ once per field with the same two guessed maps. On the right, check in one scan that the inverse map $p_j$ increases strictly on the blank slots. The flags force blanks to match blanks. A match forces $F=d(I)$ and every selected equality. Conversely, if they hold, the addresses fix the real matches and the blanks must match in order. Even for $I=\varnothing$ there is exactly one choice, the identity. Thus the contribution is $\prod_{\ell\in I}e_\ell$. The scan, checking $I\subseteq J$ and counting $J,F$ cost $O(kh)$ gates. Including compaction and guesses, the local cost is $O(kw)$.
+
+\subsection{Using the same relation at every level}\label{sec:batch}
+
+We have a test for $R$ only at length $k$. Let $t$ be the least power of 16 at least $h^2$. We compute a product of $t$ independent instances of $P_k$ with left words among the first $2^{3h}$ values and arbitrary right words. The total cost, now including all primary inputs, is
+\begin{equation}\label{eq:batch}
+                              O(t(S+kw)).
+\end{equation}
+
+At a level with $r>1$ instances, apply the construction above to each. For every 16 instances concatenate their $16\cdot4$ calls of length $q$ into one call of length $k$. Prefix both local maps by the six-bit interval number. The maps preserve intervals, so~\eqref{eq:route} on this concatenation is the product of those 64 answers. The next level has $r/16$ instances.
+
+Use the same four fixed lists throughout each level. The left words passed down are old left words, words of these lists or labels of at most $2h+3$ bits. Add the at most $4k$ new words to the alphabet before choosing the next lists. Since $2^{3h}+4k\log t\le2^{5h}$, the promise holds for every setting of the parent guesses. We can thus evaluate the next product exactly before summing over those guesses.
+
+At $r=1$, sort $(a_i,i,X_i)$ by the first two fields and compare with $(j,p_j,Y_j)$ at every position $j$. This checks~\eqref{eq:route} exactly. It takes $O(kh^2)$ comparisons at $O(w)$ gates each. In Batcher's odd-even mergesort~\cite{Batcher}, sort the halves recursively. To merge two sorted lists, separately merge their even and odd positions starting at zero, interleave the results, then compare and exchange the pairs $(1,2),(3,4),\ldots$. For any cutoff, the number of keys up to the cutoff on the even side exceeds the odd count by zero, one or two, since each initial list contributes a difference of zero or one. The final layer corrects the case of two. The base merge compares two singletons. A merge therefore takes $O(kh)$ comparisons, giving the sorting bound.
+
+Writing $U(r)$ for the cost on $r$ instances, we have
+\[
+  U(1)=O(kwh^2),\qquad U(r)\le Cr(S+kw)+U(r/16)\quad(r>1).
+\]
+The internal levels cost at most $(16/15)Ct(S+kw)$ in total, and the single leaf costs $O(tkw)$ since $t\ge h^2$. This proves~\eqref{eq:batch}.
+
+\Needspace{12\baselineskip}
+\section{Turning a batch into a single longer test}\label{sec:long}
+
+\begin{lemma}[Sorting in three stages]\label{lem:sort}
+Let $r,b$ be powers of two with $r^2\le b/2$, and write $s=b/2$. Suppose a test checks a product of $r$ independent transfers on $b$ slots each. Then one can check the sorted order of $rs$ records in $r$ blocks of $s$ records with a constant number of such tests per field. For records of $O(w)$ bits with $w\ge\log(rb)$, local checks and guesses cost $O(bw)$ per block. Communication between blocks uses fixed wires from $i$ to $i\xor d$ for masks $d$. For every input there is exactly one valid sorting record after the private sums of the transfer tests have been taken.
+\end{lemma}
+
+\begin{proof}
+Break ties by original index. Guess each local output and both maps. Check~\eqref{eq:route} with shared maps across fields. Compare neighbors to check sorted runs.
+\begin{enumerate}
+\item Each source sorts its $s$ records. The record of local rank $j$ travels to the intermediate block given by mask $j\bmod r$.
+\item Each intermediate block receives $s/r$ records from each source. It guesses a partition into $r$ sorted runs of $2s/r$ places each, with blanks at the end of each run. At intermediate block $m$, run $d$ holds the records bound for recipient $m\xor d$ and travels by mask $d$.
+\item Each recipient sorts its $2s=b$ places, checking that exactly $s$ are real. Check order also across the boundary with the next recipient.
+\end{enumerate}
+Pad each local input in stages one and two with $s$ identical blanks of maximum key. The inverse map $p_j$ already names the input slot of output $j$. In stages one and three check strict lexicographic increase of adjacent pairs $(\text{key}_j,p_j)$. In stage two apply the same blank check as in Section~\ref{sec:matching} across all runs. For boundary checks copy the last record along each mask $2^j-1$, $1\le j\le\log r$. These include every XOR of consecutive blocks. Select by block index.
+
+A recipient owns an interval of $s$ global ranks. Within the sorted list at source $i$ this cuts out an interval of length $s_i$, with $\sum_i s_i=s$. One intermediate block receives at most $s_i/r+1$ records from this interval. In total at most $s/r+r\le 2s/r$ places are needed in its run.
+
+Source and local rank fix the intermediate block, and global rank fixes the recipient. This forces every run, its order, all blanks and both maps. Outside the tests, comparisons, scans and transfers use $O(w)$ gates per record and boundary copies cost $O(w\log r)$ per block.
+\end{proof}
+
+\Needspace{9\baselineskip}
+\begin{proposition}[Transfer to routing]\label{prop:transfer}
+For each sufficiently large $h$, take a parity test of cost $S$ for a relation as in Lemma~\ref{lem:relation}. Set $L=tk/2=2^H$ with $t$ as in Section~\ref{sec:batch}. There is an exact parity test for $P_L$ on arbitrary $H$-bit words of total cost $O(t(S+kw))$, including inputs.
+\end{proposition}
+\begin{proof}
+Since $H=h+2\log h+O(1)$ and $t^2\le k/2$, use Lemma~\ref{lem:sort} with $r=t$, $b=k$. Sort $(a_i,i,X_i)$ and compare with $(j,p_j,Y_j)$. Use three fields per record, with value $2^H$ in each field of a blank. Zero-extend these $H+1$ bits after guessing. Since $H+1\le 3h$, every branch meets the alphabet promise of~\eqref{eq:batch}.
+\end{proof}
+
+\step{Two lengths suffice.}
+Let $\mathcal R(H)$ be the minimum total cost of an exact parity test for $P_L$, $L=2^H$. Since $2L=tk$ and $H\sim h$, Proposition~\ref{prop:transfer} transfers $\mathcal R(H)=\Omega(LH^{1+\sigma})$ to~\eqref{eq:relation} with the same exponent.
+
+Fix a small absolute $\chi>0$ and a large absolute cutoff as justified in Section~\ref{sec:iteration}. Consider whether there is a length $H_0$ above the cutoff with
+\begin{equation}\label{eq:small}
+          \mathcal R(H_0)\le L_0 H_0 B_0,\qquad
+          L_0=2^{H_0},\quad B_0=H_0^\chi .
+\end{equation}
+If none exists, we already have the bound with $\sigma=\chi$. Otherwise fix one such length and test. We will obtain an $\eta>0$ for which every sufficiently large $H$ satisfies $\mathcal R(H)>LH^{1+\eta/2}$. The first test lets us compress graphs. A cheap test at length $H$ would let a small graph check its own evaluation.
+
+\section{A network that checks a program}\label{sec:simulation}
+
+At a later length $H$ suppose we have a routing test of total cost at most $LHB$ with $B=H^{\eta/2}$. For a program $A$ let $\pi_A(D)$ be its number of accepting computations on the bit string $D$, reduced modulo two. We will build a network $G$ satisfying
+\begin{equation}\label{eq:complement}
+                        G(D)=1+\pi_A(D)\qquad\text{for all }D .
+\end{equation}
+One fixed program $A$ will be able to evaluate any such network on a special input $D_G$ describing the network itself. For the network built from this program we will have $\pi_A(D_G)=G(D_G)$, contradicting~\eqref{eq:complement}. The challenge is to fit the evaluation into the time that $G$ can check.
+
+\subsection{Binary networks with repeated blocks}
+
+At each vertex put a factor on at most three bits, one per incident wire end. An internal wire gives the same bit to its two ends. For fixed external bits, the value of the network is the sum over internal bits of the product of all factors, in $\F$.
+
+A parity test of total cost $s$, including inputs, becomes such a network with $O(s)$ vertices. A gate contributes $[z=f(x,y)]$ and we require output one. Split fan-out with trees of factors $[x=y=z]$, one vertex per split. Supply each external input once, through its own equality. Give a guessed bit a unary factor one at its source. Terminate an unused input with a unary factor one. In particular an unused guess is one internal wire with factor one at both ends, so its sum is $1+1=0$ in $\F$. For fixed inputs and guesses all gate and copy values are forced. Subdividing a wire by an equality is harmless.
+
+The network has $Q$ copies of a block of $m_0$ vertices, with $Q$ a power of two polynomial in $H$. A wire of the base graph lifts, for a fixed mask $d$, to the wires
+\begin{equation}\label{eq:shift}
+                  (v,i)\longleftrightarrow(v',i\xor d)
+                        \qquad(i\in[Q]).
+\end{equation}
+The two end labels on a base edge are distinct, even for a loop. The external data at block $i$ are its own index and its own $q$ bits of $D$. Take
+\[
+  q=\floor{L/H},\qquad |D|=Qq,\qquad
+  m_0=\floor{LH^{1+\eta}},
+\]
+where the constant $\eta>0$ will be chosen in Section~\ref{sec:budget}. Masks, block size and graph may depend on $H$. All copies use identical factors, with block indices supplied as data.
+
+\subsection{Recording computations}
+
+Use a fixed program with a constant number of registers and random-access memory. Words and addresses have $O(H)$ bits, with a fixed sufficiently large constant. Instructions include a word guess, one memory read or write, bitwise operations, addition, comparison, shifts and conditional selection. An instruction uses at most one memory access. The program knows $H,Q$ and has $QL/8$ steps. Paths exceeding this time are rejected. The input bits of $D$ start in known distinct cells indexed by block and offset. All other cells start at zero.
+
+One guessed bit chooses the initial state, either the normal start of $A$ or an immediately accepting halt. This gives the extra path in~\eqref{eq:complement}. Each block checks $L/8$ consecutive steps. Guess the block's initial state, the program choices and the old values at memory accesses. Compute the successive states by the transition rule. After a halt, repeat that state. Force all unused guesses to zero. Check for an accepting halt at the end of the last block.
+
+Each block sends its final state by all masks $2^j-1$ for $1\le j\le\log Q$. Each block except the first checks its initial state against the copy from its predecessor, selected by its index. The first checks the initial choice. Unused copies are fixed at the sender. The same convention applies to comparisons across block boundaries.
+
+\subsection{Checking memory}
+
+Make one record per time step, giving the address, time and contents before and after the access. A read leaves the contents unchanged. A step without a memory access writes zero to a reserved cell. Add $q$ initialization writes per block at time zero with distinct addresses for the input bits. Since $L/8+q\le L/2$ for large $H$, fill the remaining slots with zero writes to distinct dummy addresses above all other addresses.
+
+Sort by address and then time using Lemma~\ref{lem:sort} with $r=Q$ and $b=L$. We have $Q^2\le L/2$ for large $H$. Split each record into a constant number of $H$-bit fields. For each stage and field use a separate copy of the later test per block with the common permutation maps for that stage. Check that the first access to each address sees zero and all subsequent accesses see the preceding after-value. The guessed read values are now forced by induction on time. After summing the transfer tests, each accepting path has exactly one valid log. This proves~\eqref{eq:complement}, including the extra path.
+
+An instruction costs $O(H\log H)$ gates, since a variable shift uses successive conditional shifts by powers of two. Including the memory checks, guesses, copies and conversion to a network, the cost per block is
+\[
+                   O(LH(\log H+B))=O(LH^{1+\eta/2})=o(m_0) .
+\]
+For large $H$ add isolated factors one to reach exactly $m_0$. The copies and sorting wires all have form~\eqref{eq:shift}. Variable choices are made by local gates, leaving the graph independent of the program path.
+
+\section{Evaluating the network on its own description}\label{sec:budget}
+
+Bundle $W$ copies of the same vertex by using the low $\log W$ bits of the block index, where $W$ is a power of two dividing $Q$. Call each bundle a position. A wire now carries $W$ bits. Its low mask permutes the bits at one end and its remaining mask acts on the $p=\log(Q/W)$ remaining index bits. There are $P=m_0 Q/W$ positions. How can $QL/8$ steps suffice for $Qm_0\asymp QLH^{1+\eta}$ vertices? Compression saves a factor of order $H^\alpha$ in shared bits, which the program reads a word at a time. For short records a lookup handles $J$ indices together at cost $O(U\plog H)$ per group.
+
+\begin{lemma}[Compression]\label{lem:compression}
+The first test in~\eqref{eq:small} gives integer constants $b_0,C\ge2$ such that, for every $s\ge1$ with $b_0s\le p$, the network value has the form
+\begin{equation}\label{eq:compress}
+ G(D)=\sum_{\lambda\in\{0,1\}^M}\sum_z\prod_v
+      \underbrace{\left(\sum_{y_v} K_{\lambda,v}(z|_v,y_v,D|_v)\right)}_{F_v},
+ \qquad |z|\le C2^{-s}P(W+1).
+\end{equation}
+Here $M\le P-P_s$ is fixed, where $P_s$ counts final positions. Each bit of $\lambda$ chooses one of two terms in a local identity. Every string is allowed. The string $z$ holds shared bits on the final wires and $z|_v$ denotes the incident fields at position $v$. The $y_v$ are private bits. The notation $D|_v$ includes the relevant external bits and block indices. Each original vertex is assigned to one position. A final position contains at most $C^s$ original bundles and handles at most $C^s(W+1)$ bits, including private and external bits.
+
+The following description bounds hold, with positions at all intermediate stages counted separately.
+\begin{enumerate}
+\item There are at most $C^s$ choices of the sequence of graph layouts. For a fixed choice the wire slots and their endpoints are fixed even for fields of length zero. Degree at round boundaries is at most $C$, which may depend on the first length and test fixed from~\eqref{eq:small}. Each round consumes $b_0$ bits of the copy index. On the surviving bits all references use fixed XOR masks.
+\item For any proposed layout sequence, $O(s)$ comparisons of sums test whether $\lambda$ selects it. Each summand is a local nonnegative integer of $O(s+\log(W+2))$ bits.
+\item Write $u$ for the surviving index and arrange $\lambda$ in columns $\lambda_r(u)$. Fix a layout sequence. To compute a summand, a final width, a local rule or the locations of external bits at $u$, it suffices to know $u$, a label and the bits $\lambda_r(u\xor d)$ on a list of pairs $(r,d)$. The label and list are independent of $u,\lambda$. Both the label length in bits and the number of sources are $C^{O(s)}\plog(Q+W+2)$. Keep column addresses and external addresses in the plan, using local indices in the rule.
+\end{enumerate}
+\end{lemma}
+
+Many strings $\lambda$ may give the same layout. Only the layouts need to be listed in advance. Sections~\ref{sec:identity}--\ref{sec:iteration} prove this lemma. First we verify that its bounds suffice.
+
+\subsection{Choice of sizes}
+
+The local savings $\beta,\xi,\rho$ of Section~\ref{sec:step} determine how small $\chi$ must be. The first test then fixes $d_0,r,b_0,C$. Only now choose a small rational $\alpha>0$. At each sufficiently large later length $H$ take
+\[
+ \eta=\alpha/4,\quad s=\floor{\alpha\log H},\quad
+ W\asymp H^{1/2},\quad Y=2^{b_0s},\quad Z\asymp H^4,\quad Q=WYZ ,
+\]
+where $W,Z$ are rounded up to powers of two. After bundling $W$ copies and consuming the $Y$ index values we have $Z$ copies indexed by $u$. In particular
+\begin{equation}\label{eq:budget}
+                   P=m_0YZ,\qquad |z|=O(m_0 Q H^{-\alpha}).
+\end{equation}
+Only a fixed number of products of factors $C^{O(s)}\plog H$ occur in the storage and time bounds. Choose $\alpha<1/100$ small enough that $Y\le H^{1/10}$ and those products fit in $U=H^{1/16}$. Indeed each product is at most $H^{c\alpha}(\log H)^c$ for a fixed $c$ independent of $\alpha$. The choice works uniformly in $H$.
+
+\subsection{The input prepared for the program}
+
+For each layout sequence store the graphs, labels, lists of sources and addresses of external bits. After omitting the final index $u$ there are at most $m_0Y$ positions per stage. A source at $u$ refers to a position at $u\xor d$, where $d$ is the XOR of the masks along a fixed path. Store this mask once. The $W$ original factors at a bundled vertex are copies with known low-bit masks, so one factor and the masks suffice. An external input needs only an offset within the repeated block. Including $O(H)$-bit absolute pointers, all layouts and layers take $O(m_0YUH)$ bits. The ratio to the input length $Qq$ is
+\[
+                  O\left(\frac{H^{3+\eta+1/16}}{WZ}\right)=o(1).
+\]
+
+Also store a common lookup table for all requests of at most $\floor{H/2}$ bits with an $O(H)$-bit answer. Its size is $O(H2^{H/2})=o(L)$. Each request includes the operation, lengths and local rules needed to interpret it. The table can be prepared by exhaustive finite computation. In particular it may sum over all private bits in a position. Ill-formed codes can return zero. The plan, lookup table, length fields and zero padding form $D_G$. Its preparation has no time restriction.
+
+The plan stores addresses of external bits, which may point into the plan or the table itself. Fetch their values only after $D_G$ is complete. Equation~\eqref{eq:complement} holds on every input. We need evaluation only at $D_G$.
+
+Round the machine word length up to a power of two. The fixed program packs input cells into words and reads sizes, masks and pointers from the header. Local rules are strings in table addresses. The simulation enforces a timeout even for invalid headers.
+
+\subsection{Guesses and short records}
+
+Guess $\lambda$ once. Test each proposed layout sequence against the same bits and retain the unique sequence that passes. The table reconstructs intermediate widths directly from $\lambda$. Only the final layer needs a cache per group.
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Plan & Layouts, local rules, source lists and external addresses\\
+RAM & Packed choices, running sums, streams and group cache\\
+Common table & Contributions to sums, final widths and local source indices\\
+Final table & Leaf ranks to fragment locations and products of local factors\\
+\bottomrule
+\end{tabular}
+\end{center}
+Once the field lengths are known, guess $z$. Require zero padding in each partial word of $\lambda$ and $z$. Accept if all $F_v$ equal one. With enough time the accepting parity on $D_G$ is~\eqref{eq:compress}.
+
+The $W$ copies in a position were bundled before compression. Now group consecutive remaining indices $u$ in aligned intervals of length $J\asymp H^{3/4}$, a power of two. Such a group references a single group at each source, since for $i,e<J$,
+\[
+                 (tJ+i)\xor(dJ+e)=(t\xor d)J+(i\xor e).
+\]
+For each pair $(r,dJ+e)$ in Lemma~\ref{lem:compression}(3), fetch the $J$ consecutive bits of column $r$ in group $t\xor d$. The columns start on $J$-bit boundaries and $J$ divides the machine word length, so one read, a shift and a mask suffice. Send these bits in source order together with $e$. Include $t$ and the label once. The table reads bit $i\xor e$ of each source for index $i$. The high masks and absolute pointers stay in the plan. A request takes $O(JU)=o(H)$ bits.
+
+For each comparison the table returns the group's contribution to each sum. These contributions have $O(\log H)$ bits and the totals fit in $O(H)$-bit words. For the selected layout the same procedure supplies the final widths and local rules for the cache. By the choice of $\alpha$, all layouts, source lists and output fields together cost $O(U\plog H)$ steps per group. Including the packed guesses of $\lambda$, this takes $O((P/J)U\plog H)$ steps.
+
+\subsection{Packing the long fields}\label{sec:streams}
+
+For each shared slot concatenate its fields in index order at the first end. Guess this stream in whole words, padding the last, and store its start pointer for both ends. Each group has at most $C$ shared ports and one external port. A short query counts the group's external bits. For each rank below that count, append the rank to the group request. The answer gives a block index and a local source number. The plan identifies a bit of the index or an input offset in that block. Even scanning the source list costs only $O(U\plog H)$ per bit. This work fits in the group budget since
+\[
+           Q(q+\log Q)\le 2QL/H\le 2P/J
+\]
+for large $H$, by $m_0\ge LH$, $W,J\le H$ and $P=m_0Q/W$.
+
+Starting with a whole group, bisect an interval whenever its incident and external bits exceed $H/4$. A singleton fits since $C^s(W+1)=o(H)$. At the other end, XOR maps each aligned dyadic interval to one of the same length. Mask 5 takes $0,1,2,3$ to $5,4,7,6$, a reordering of the interval from 4 to 7.
+
+\step{Request format.}
+The cache determines the entire partition before any stream bits are read. In a separate table bank, number the leaves from left to right starting at zero. There are at most $J$ leaves, so a rank takes $j=\log J$ bits. The $\floor{H/2}$ request bits run from low to high.
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize]
+  \fill[accent!10] (0,0) rectangle (7.5,.58);
+  \fill[link!8] (8.75,0) rectangle (13.7,.58);
+  \draw (0,0) rectangle (14.95,.58);
+  \foreach \x in {1,3.1,7.5,13.7} \draw (\x,0)--(\x,.58);
+  \draw[thick] (8.75,0)--(8.75,.58);
+  \node at (.5,.29) {op};
+  \node at (2.05,.29) {leaf rank};
+  \node at (5.3,.29) {group cache};
+  \node at (8.125,.29) {$0\cdots0$};
+  \node at (11.225,.29) {stream fragments};
+  \node at (14.325,.29) {$0\cdots0$};
+  \draw[thin] (0,.66)--(0,.78)--(8.69,.78)--(8.69,.66);
+  \draw[thin] (8.81,.66)--(8.81,.78)--(14.95,.78)--(14.95,.66);
+  \node[above] at (4.345,.78) {Control, $\floor{H/2}-\floor{H/4}$ bits};
+  \node[above] at (11.88,.78) {Payload, $\floor{H/4}$ bits};
+\end{tikzpicture}
+\end{center}
+For each port the cache holds the low XOR mask and the $J$ widths in stream order, each in $b_H=\ceil{\log(H+1)}$ bits. Use mask zero at the first end and the external port. Keep empty slots. Append the assembled short data. The control fields use $O(JU)=o(H)$ bits before padding.
+
+Operation zero uses a zero payload. It reports whether this is the last leaf and returns the offset and length of each of the at most $C+1$ fragments in $j+b_H$ bits apiece. Shifts and masks extract each fragment from at most two words. Concatenate them in port order and pad with zeroes. Operation one uses the same rank and cache to recover the fields and return the product of the $F_v$, including private sums. The program advances the rank until the last leaf. Reusing the cache costs one shift and a bitwise OR per request, so each leaf costs $O(1)$ operations.
+
+\subsection{Time and contradiction}
+
+For $g$ groups and $S$ splits the forest has $g+S$ leaves. We make $g+S$ queries of each kind and at most $2(C+1)(g+S)$ stream word reads. At each of the $j$ split levels the intervals in each group are disjoint. A shared bit occurs at two ports and an external bit at one. Thus
+\[
+     g\le P/J,\qquad HS\le4j\big(2|z|+Q(q+\log Q)\big).
+\]
+Build the cache only once per group. Allocate streams consecutively with a running pointer and round fixed record strides to powers of two. Pointer calculations use additions, shifts and masks. The plan and the common table specify all network-dependent data, so a single fixed program suffices.
+
+Including the initial scan of $D_G$, the time per branch is
+\begin{equation}\label{eq:time}
+            O\left(\left(\frac{PU}{J}+\frac{|z|}{H}\right)
+                   \plog H\right)=o(QL).
+\end{equation}
+Indeed, by~\eqref{eq:budget}, after division by $QL$ the two terms before the logarithmic factors are $O(H^{\eta-3/16})$ and $O(H^{-3\alpha/4})$. Thus the whole branch fits within $QL/8$ steps for large $H$. The program always rejects on timeout.
+
+Now use this program as $A$ in Section~\ref{sec:simulation}. On the resulting input $D_G$ its path parity is both $G(D_G)$ and $1+G(D_G)$, a contradiction. It remains to construct the compression with its stated description bounds.
+
+\section{An identity for two wires}\label{sec:identity}
+
+We now prove Lemma~\ref{lem:compression}. We can cut a shared wire into private strings $x,y$ and insert the equality factor $[x=y]$, since
+\[
+           \sum_x f(x)g(x)=\sum_{x,y} f(x)[x=y]g(y).
+\]
+Inside a group the equality is local. For two wires, a sum of two functions will allow a saving even when we cannot make both equalities local.
+
+Suppose two equalities join $X$ to $U$ and $Y$ to $V$, with widths $a,b$. Keep $X,Y$ fixed and consider two placements. In the first, \emph{stay}, $U,V$ belong together in a group $O$. In the second, \emph{move}, $U$ joins $Y$ and $V$ joins $X$. Direct transmission costs $a+b$ bits in either case.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[font=\small,
+  box/.style={draw=accent,fill=accent!6,rounded corners=2pt},
+  lab/.style={inner sep=1.5pt,fill=white}]
+  \draw[box] (0,0) rectangle (1,.68);
+  \draw[box] (4.4,0) rectangle (5.4,.68);
+  \draw[box] (1.7,1.30) rectangle (3.7,1.98);
+  \node at (.5,.34) {$X$};
+  \node at (4.9,.34) {$Y$};
+  \node at (2.16,1.64) {$U$};
+  \node at (3.24,1.64) {$V$};
+  \draw (.81,.68)--node[lab,above left] {$a$} (1.96,1.3);
+  \draw (4.59,.68)--node[lab,above right] {$b$} (3.44,1.3);
+  \node at (2.7,.35) {Stay};
+  \begin{scope}[xshift=7.1cm]
+    \draw[box] (0,0) rectangle (1,1.98);
+    \draw[box] (4.4,0) rectangle (5.4,1.98);
+    \node at (.5,1.57) {$X$};
+    \node at (.5,.41) {$V$};
+    \node at (4.9,1.57) {$U$};
+    \node at (4.9,.41) {$Y$};
+    \draw (1,1.57)--node[lab] {$a$} (4.4,1.57);
+    \draw (1,.41)--node[lab] {$b$} (4.4,.41);
+    \node at (2.7,.99) {Move};
+  \end{scope}
+\end{tikzpicture}
+\caption{The equalities $X=U$ and $Y=V$ before compression. Each box is a group. The two placements let different terms of the same identity save bits.}\label{fig:placements}
+\end{figure}
+
+\Needspace{12\baselineskip}
+\begin{lemma}\label{lem:pair}
+There is an absolute integer $24\le v\le 2^{17}$ such that, for $t=\floor{\min(a,b)/v}$, the product of the two equality factors is a sum $\Phi+\Psi$ over $\F$ with the following realizations.
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Term & Stay, widths on $(XO,YO,XY)$ & Move, width on $XY$\\
+\midrule
+$\Phi$ & $(a-24t,b-t,24t)$ & $a+b$\\
+$\Psi$ & $(a,b,0)$ & $a+b-t$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Both realizations of a row give the same function of the four original strings. Unused transmission bits are fixed to zero.
+\end{lemma}
+
+\begin{proof}
+Put $r=2^{12}$ and $v=\floor{\log\binom{r^2}r}$. Since $2^{24}=r^2\le\binom{r^2}r\le (r^2)^r$, we have $24\le v\le24r<2^{17}$. Encode $v$ bits by the first $2^v$ subsets of $[r^2]$ of cardinality $r$ in a fixed order. In a block take 24 bits of the first wire and $v$ of the second. Write $x,z\in[r^2]$ for the values at $X,U$ and $S,T$ for the sets at $Y,V$. In $\F$,
+\begin{align*}
+ [x=z][S=T]&=P+Q,\\
+ P&=[x\in S,\ z\in T,\ S\setminus\{x\}=T\setminus\{z\}],\\
+ Q&=[z\notin S,\ x\notin T,\ S\cup\{z\}=T\cup\{x\}].
+\end{align*}
+When $x=z$ the cases split by membership in $S$. When $x\ne z$, both indicators test $x\in S$, $z\notin S$ and $T=(S\setminus\{x\})\cup\{z\}$. They cancel. The set after deletion fits in $v-10$ bits and the set after insertion in $24+v-10$ bits, because
+\[
+ \frac{\binom{r^2}{r-1}}{2^v}<\frac{2r}{r^2-r+1}\le2^{-10},
+ \qquad
+ \frac{\binom{r^2}{r+1}}{r^2\,2^v}<\frac{2(r^2-r)}{r^2(r+1)}\le2^{-10}.
+\]
+
+Use $t$ blocks and transmit the remaining bits unchanged. In the expansion of $\prod_{i=1}^t(P_i+Q_i)$, put the terms with at least $4t/5$ letters $P$ into $\Phi$ and all others into $\Psi$, including the untouched equalities in both functions. For $t=0$ the product goes to $\Phi$ and $\Psi=0$.
+
+\step{Realizing $\Phi$ when staying.}
+Send the $x$'s from $X$ to $Y$ in $24t$ bits. Then $Y$ knows $x,S$ and $O$ knows $z,T$. For $P$ test membership locally and compare the deleted sets, saving 10 bits relative to $v$. For $Q$ send $x,S$ from $Y$ to $O$ in $v+24$ bits (a surcharge of 24 bits over $v$). Spend $t$ more bits on $YO$ specifying the letters. The saving on $YO$ is at least $10(4t/5)-24(t/5)-t\ge t$. The $XO$ wire retains $a-24t$ bits.
+
+\step{Realizing $\Psi$ when moving.}
+Now $X$ knows $x,T$ and $Y$ knows $z,S$. For $Q$ check nonmembership locally and compare the enlarged sets. For $P$ send $x,T$ in full (at no surcharge over $24+v$). There are more than $t/5$ letters $Q$ for a term of $\Psi$, hence a saving of at least $10t/5-t=t$ after encoding the letters.
+
+In each case check the class of the sequence and pad with forced zeroes. Each successful sequence contributes exactly once. In the other two cells of the table, transmit the two complete strings to a group that then knows all four arguments and evaluate the required sum locally. For example, form $\prod_i(Q_i+uP_i)$ as a polynomial and sum the coefficients of the required degrees. A local rule can recover either function from the widths alone and its local data.
+\end{proof}
+
+\section{One compression step on the whole graph}\label{sec:step}
+
+When one wire is empty the saving in Lemma~\ref{lem:pair} vanishes. Moving can still distribute the surviving width over twice as many slots. To measure this effect, charge a width $w$ by $w^\beta$ with $\beta$ slightly above one.
+
+\subsection{The cost of a pair}
+
+Suppose each original wire is a bundle of $m_*$ slots, with $4\mid m_*$. Splitting width $w$ equally among $c m_*$ slots gives total power cost $m_*^{1-\beta}f_c(w)$, where $f_c(w)=w^\beta/c^{\beta-1}$. This is a lower bound for any split by convexity. When staying, give $XO,YO,XY$ respectively $3m_*/4,3m_*/4,m_*/2$ slots. When moving, give $XY$ all $2m_*$ slots.
+
+\begin{lemma}\label{lem:price}
+Take $u=2^{-34}$, $\beta=1+u$ and $\xi=1-u/32$. For either row $(l_1,l_2,l_3),l_4$ of Lemma~\ref{lem:pair},
+\begin{equation}\label{eq:price}
+ \frac{f_{3/4}(l_1)+f_{3/4}(l_2)+f_{1/2}(l_3)+f_2(l_4)}2
+                  \le \xi(a^\beta+b^\beta)+2^{60}.
+\end{equation}
+\end{lemma}
+\begin{proof}
+Put $s=\max\{a+b,2^{30}\}$ and divide the four widths and $t$ by $s$, obtaining $x,y,z,r$ and $\tau$. Both rows satisfy
+\[
+  x+y+z\le1,\qquad r\le1,\qquad x+y+z+r\le2-\tau,\qquad z\le24\tau .
+\]
+Let $A$ be the left side of~\eqref{eq:price} divided by $s^\beta$. Using $c^u\le1+u(c-1)$ for $c\ge0$ and $x^\beta\le x$ on $[0,1]$ gives
+\[
+\begin{aligned}
+  2A &\le (1-u/2)(x+y+z+r)+(5u/6)(x+y+z)+(2u/3)z\\
+     &\le (1-u/2)(2-\tau)+5u/6+16u\tau\le 2-u/6-\tau/2 .
+\end{aligned}
+\]
+If $s=2^{30}$, then $s^\beta\le2^{60}$ suffices. Otherwise put $m=\min(a,b)/s$. The tangent bound $q^\beta\ge q-u(1-q)$ at $q=64m$, together with $64^u\le1+63u$ and $m^\beta\le m$, gives $m^\beta\ge m-u(63m+1/64)$. Apply the same tangent bound to $1-m$. Since $m\le v(\tau+1/s)$, $64uv\le1/4$ and $64v/s\le1/64$,
+\[
+   \frac{a^\beta+b^\beta}{s^\beta}
+       \ge 1-u(64m+1/64)\ge 1-u/32-\tau/4 .
+\]
+Multiplying by $\xi$ gives at least $1-u/16-\tau/4\ge A$.
+\end{proof}
+
+When splitting an integer width among a fixed number of slots use parts differing by at most one, giving the extra bits to the first slots. Rounding costs $O(1)$ per slot. The linear Taylor terms about the mean cancel, and $|x^{\beta-1}-y^{\beta-1}|\le|x-y|^{\beta-1}$ for $x,y\ge0$.
+
+\subsection{Groups and colors}\label{sec:colors}
+
+Suppose there are $P$ positions and $d$ numbered ends per position, for a power of two $d\ge4$. Each base edge pairs two end labels and lifts by a fixed XOR mask. A loop uses two labels. Complete the base degrees with empty wires, pairing unused ends. Their number is even. If a wire joins a position to itself, evaluate it privately and replace its slot by a zero-width wire with a nonzero mask before the next step. There are unused index bits whenever another grouping step is required. A loop with nonzero mask already connects distinct positions.
+
+For widths $w_e$ put
+\[
+             \mathcal E=(Pd)^{\beta-1}\sum_e w_e^\beta.
+\]
+By H\"older the sum of widths is at most $\mathcal E^{1/\beta}$. Write $m_*=2d^2$ and $K_*=4m_*d=8d^3$. A step divides $P$ by $K_*$ and multiplies $d$ by $K_*$, leaving the normalization unchanged.
+
+A position has indices $(v,\omega,i,g)$ with base vertex $v$, $i\in[d]$, $\omega\in[4m_*]$ and remaining copy index $g$. Its home group is $O=(v,g)$. All edges leaving $O$ through an end numbered $j$ lead to one group $O_j$. The change in $g$ is a fixed XOR mask.
+
+We need a two-coloring with two properties. On a base edge and at fixed $i,g$ at its designated end, as $\omega$ varies each ordered color pair occurs exactly $m_*$ times. Also, the edges with different endpoint colors should carry at least half the total power cost up to rounding.
+
+Write $\omega=(r,s,b)$ with $r,s$ of length $\log(2d)$ and $b$ one bit. Use $b$ to balance each color and a common quadratic term $r\cdot s$ that cancels in the XOR of endpoint colors. At $v$ take
+\begin{equation}\label{eq:color}
+                  b\xor(r\xor c_v)\cdot(s\xor T_v(b,i,g)).
+\end{equation}
+The dot is the binary inner product. Both $c_v$ and the output of the linear map $T_v$ have $\log(2d)$ bits. Within each layer $b$, translate $s$ by $T_v(b,i,g)$. This preserves the uniform distribution of $(r,s)$ even though the translation can differ between layers. The dot product thus has the same distribution in both layers, and $b$ complements it in one. Each color is fair. For two fair bits, a fair XOR forces all four joint probabilities to be $1/4$. To check the XOR, fix $b,i,g$. It is affine in $(r,s)$, with the following coefficients.
+\begin{itemize}
+\item For distinct endpoints $v,v'$ of a base edge with mask $\tau$, the coefficient of $s$ in the XOR is $c_v\xor c_{v'}\xor\tau_r$. Choose the $c_v$ greedily to make this nonzero. There are at most $d$ forbidden values among $2d$.
+\item On a loop with $\tau_r\ne0$ this already works. Otherwise the coefficient of $r$ is $\tau_s\xor T_v(\tau_b,\tau_i,\tau_g)$. If the argument is zero then $\tau_s\ne0$, since every loop has a nonzero mask. For any nonzero argument a random linear map fails with probability $1/(2d)$. A union bound over at most $d$ constraints at that vertex supplies a map avoiding all failures.
+\end{itemize}
+The same counts hold when the other end is designated because its copy indices are translates of the first ones. Finally replace $\omega$ by $\omega\xor a$ in every color rule, with one common shift $a$. All the counts persist. Each fixed edge is bichromatic for half the shifts. Choose the shift maximizing the sum of $\floor{w_e^\beta}$ over bichromatic edges, using the first in case of ties. They carry at least half the sum of powers up to an additive $O(Pd)$.
+
+\subsection{Two placements for the graph}
+
+Color zero stays at home. For all color-one positions make a single common decision to stay at home or to move each position with index $i$ into its group $O_i$. All ends of one position move together. In the move placement half the positions stay and $2m_*$ arrive through each of the $d$ directions. Hence each group again has $K_*$ positions.
+
+Monochromatic wires follow their endpoints. For a bichromatic wire consider its color-one end in $O$, with position index $i$ and end number $j$. For each $(i,j)$ there are exactly $m_*$ such wires in $O$. Call their combined width $a_{ij}$.
+\begin{itemize}
+\item If $i=j$, staying preserves the wires and moving makes them local. Reserve the same slots with width zero after the move.
+\item For $i<j$ pair the bundles of widths $a_{ij}$ and $a_{ji}$. In Figure~\ref{fig:placements} the color-zero ends are $X$ in $O_j$ and $Y$ in $O_i$. The color-one ends $U,V$ start in $O$. On a move, $U$ (index $i$) joins $Y$ in $O_i$ and $V$ (index $j$) joins $X$ in $O_j$. Apply Lemma~\ref{lem:pair}, splitting its transmissions over the designated slots of Lemma~\ref{lem:price}. Coincident groups simply allow local equalities.
+\end{itemize}
+Expand the product of the sums $\Phi+\Psi$ over all these pairs. \emph{For each term} choose the single global placement with smaller sum of $\floor{w_e^\beta}$ on the new slots, favoring stay in a tie. The two placements give the same value of that term. Selecting exactly one prevents any spurious factor of two.
+
+\subsection{Checking the degree and the saving}
+
+A group has $K_*d/2$ monochromatic ends. Color zero contributes $K_*d/4$. For color one after moving there are $dm_*$ such ends arriving in each direction, giving the same count. For bichromatic wires the group occurs as center in $\binom d2$ pairs and as an endpoint in $d(d-1)$ pairs, counting incidences with multiplicity. Include both ends for $i=j$. The slot counts are
+\[
+\begin{array}{ll}
+ \text{stay} & \binom d2(3m_*/2)+d(d-1)(5m_*/4)+2dm_*,\\
+ \text{move} & d(d-1)(2m_*)+2dm_* .
+\end{array}
+\]
+Both equal $2m_*d^2=K_*d/2$. This gives $P'=P/K_*$ and $d'=K_*d=8d^4$.
+
+The identities of the old wire ends within a bundle may depend on $g$. To keep the new graph independent of $g$, index each bundle by base ends, position indices and colors, then order its members by $\omega$ at a designated end. For example, on a monochromatic base edge fix its first index $i$ and the common color. The second index is $i\xor\tau_i$. There are always $m_*$ members. Their endpoint groups after placement depend only on those indices, the base edge and the shifts on $g$. Use the same ordinal labels at both ends. For a recombined bichromatic pair the new slot labels and counts were fixed before choosing $\Phi$ or $\Psi$. Every new connection traces a path of at most three old base edges. Its shift is the XOR of their remaining masks. The two ends can use local rules to reconstruct the order of the fields.
+
+Before the change, each pair with $i<j$ has power cost at least $m_*^{1-\beta}(a_{ij}^\beta+a_{ji}^\beta)$. By~\eqref{eq:price}, averaging the two placements for any fixed term gives at most $\xi$ times the previous cost plus $O_d(1)$ per pair before normalization. For $i=j$ the average is half, and monochromatic widths are unchanged. Replacing real costs by integer parts for each of the two global choices loses at most $O(Pd)$ in total before normalization. Since the bichromatic wires carried at least half the cost up to this same error, we have
+\begin{equation}\label{eq:shrink}
+     \mathcal E'\le\rho\mathcal E+O_d(P^\beta),
+                    \qquad \rho=(1+\xi)/2=1-2^{-40} .
+\end{equation}
+The degree has grown from $d$ to $8d^4$. Repeating this step indefinitely would require a number of bits for a slot index exponential in the number of steps. We next show how to restore a constant degree.
+
+\section{One bounded-degree graph for arbitrary demands}\label{sec:restore}
+
+We now use the first test in~\eqref{eq:small}. Take the power of two $b$ with $H_0/2<b\le H_0$ and let $D_0=L_0b$. The graph constructed here is fixed before the later length $H$ is chosen.
+
+\begin{lemma}\label{lem:restore}
+There is a single graph on $D_0$ positions of degree $O(B_0)$ that can realize simultaneous equalities of arbitrary nonnegative integer widths $w_{ij}$ for all ordered pairs of positions. For each demand matrix it has slot widths $v_e$ satisfying
+\begin{equation}\label{eq:supply}
+            \sum_e v_e^\beta
+                \le K_0 D_0^{\beta-1}\sum_{i,j}w_{ij}^\beta+O_{D_0}(1),
+                \qquad K_0=O_\beta(B_0).
+\end{equation}
+The equality product is obtained after summation over the graph's internal bits. Each position uses $O_{D_0}(1+\max_{ij}w_{ij})$ private bits. The rule for assigning widths and local functions can be fixed in advance.
+\end{lemma}
+
+\subsection{One bit per ordered pair}
+
+Label the $D_0$ bits by an $H_0$-bit word index and a $\log b$-bit position within the word. Fix both address maps of the first test to $i\mapsto i\xor a$, and pad the remaining $H_0-b$ bits of each word with zeroes at both ends. This tests an XOR shift of the words. To shift the bits inside the words, exchange their position labels with the low $\log b$ bits of the word labels, shift those low bits in a second test and exchange back. The two tests use separate private bits. Sum also over the intermediate list, which is forced on a correct transfer.
+
+This gives a network with $O(B_0D_0)$ vertices for any XOR shift of $D_0$ bits. The wiring is the same for every shift. Only the constants on the address inputs change. Place the input and output bits with label $i$ at position $i$ using separate equality vertices. Distribute the other vertices as evenly as possible among the $D_0$ positions. There are $O(B_0)$ wire ends per position leaving it, and all other bits there are private.
+
+Run all $D_0$ shifts with independent internal bits on this same graph. Each ordered pair occurs exactly once. Width $D_0$ on each edge suffices for one bit per ordered pair, and repeating gives any uniform integer demand.
+
+\subsection{Balancing a load vector}
+
+Use also the undirected multigraph of the 48 permutations in Lemma~\ref{lem:mix} on $D_0$ positions. Its degree is at most 96, and every set of size at most $D_0/2$ has at least one outgoing edge per ten vertices. For nonnegative loads $a_i$ with average $\bar a$, there is a flow $f$ of net outflow $a_i-\bar a$ such that
+\begin{equation}\label{eq:flow}
+                        \sum_e|f_e|^\beta=O_\beta\Big(\sum_i a_i^\beta\Big).
+\end{equation}
+
+Put $r=\beta/(\beta-1)$ and subtract a median from a potential $z$, so that at most half the entries have either strict sign. Write $G(x)=\operatorname{sgn}(x)|x|^r$. Apply expansion to $\{i:G(z_i)>t\}$ and $\{i:G(z_i)<-t\}$ and integrate over $t>0$. Each edge contributes exactly $|G(z_i)-G(z_j)|$ across the two integrals. The mean value theorem and H\"older give
+\[
+  \sum_i |z_i|^r
+   \le 10\sum_{ij}|G(z_i)-G(z_j)|
+   \le 10r\|\nabla z\|_r\left(96\sum_i |z_i|^r\right)^{1/\beta},
+\]
+where $\nabla z$ lists the edge differences. Indeed $|G'|$ on the interval between $z_i,z_j$ is at most $r\max(|z_i|,|z_j|)^{r-1}$. Thus $\|z\|_r\le960r\|\nabla z\|_r$.
+
+To minimize $\sum_e|f_e|^\beta/\beta$ subject to the outflows, consider the dual problem in vertex potentials. Differentiation gives the outflows, and positive flow follows decreasing potential, ruling out cycles. Put $u_i=a_i-\bar a$ and $\mathcal J(z)=\|\nabla z\|_r^r/r-\sum_i z_i u_i$. Subtracting a median preserves $\mathcal J$ since $\sum_i u_i=0$. If $\mathcal J(z)\le0$, the centered vector satisfies
+$\|\nabla z\|_r^r/r\le\|z\|_r\|u\|_\beta\le960r\|\nabla z\|_r\|u\|_\beta$.
+Thus every such value occurs in a fixed cube $[-R,R]^{D_0}$. The minimum there is global since $\mathcal J(0)=0$. Differentiating gives a flow
+\[
+          f_{ij}=\operatorname{sgn}(z_i-z_j)|z_i-z_j|^{r-1}
+            \quad\text{of net outflow }u_i .
+\]
+Summing by parts and using $\|u\|_\beta\le2\|a\|_\beta$ yields
+\[
+      \|f\|_\beta^\beta=\|\nabla z\|_r^r
+        =\sum_i z_i u_i\le1920r\|\nabla z\|_r\|a\|_\beta ,
+\]
+which proves~\eqref{eq:flow}. In decreasing order of potential retain $\bar a$ units at each vertex and pass the rest along outgoing edges. This decomposes the loads into simple paths, allowing a path of length zero.
+
+\subsection{From fractional paths to bits}
+
+Temporarily allow real widths. Write $S=\sum w_{ij}$ and $E=\sum w_{ij}^\beta$. Balance the row sums and the column sums using two copies of~\eqref{eq:flow}. Each costs $O_\beta(D_0^{\beta-1}E)$ by $(\sum_j w_{ij})^\beta\le D_0^{\beta-1}\sum_j w_{ij}^\beta$. Split each nonzero pair demand proportionally to the product of its row and column path fractions. The matrix of new endpoints has all row and column sums $S/D_0$.
+
+Send each portion equally through all $D_0$ intermediate vertices. On each of the two legs this requires $S/D_0^2$ per ordered pair. By the uniform construction the corresponding edge widths would be $S/D_0$ on two copies of the graph of degree $O(B_0)$. Their combined cost is
+\[
+        O\big(B_0D_0(S/D_0)^\beta\big)=O(B_0D_0^{\beta-1}E)
+\]
+since $S^\beta\le D_0^{2(\beta-1)}E$. Traverse the column paths in reverse. At each position identify the correct parts by local equalities.
+
+\Needspace{6\baselineskip}
+For each ordered pair list all possible routes, each specified by two simple balancing paths and an intermediate vertex. Round all amounts but the last down to integers and put the remainder of $w_{ij}$ on the last route. There are $O_{D_0}(1)$ routes, so this preserves the demand exactly and changes each load by $O_{D_0}(1)$. The same holds after padding each uniform leg to its largest pair demand and multiplying by $D_0$ for the shifts. Now $(x+y)^\beta\le2(x^\beta+y^\beta)$ for $x,y\ge0$ gives~\eqref{eq:supply}.
+
+To fix the rule without recording real flows, take the lexicographically first integer allocation to these routes minimizing $\sum_e\floor{v_e^\beta}$, with the same padding. This increases the bound by at most one unit per edge. Since $\beta$ is rational, the search uses only integer comparisons. The table builder can perform it offline from the demand matrix alone. Assign bits in route order and fix both ends of all padding to zero. Each edge carries $O_{D_0}(\sum w_{ij})$ bits, so the private-bit bound follows as well. Each copy of a shift test has its own internal sum. This proves Lemma~\ref{lem:restore}.
+
+\section{Iterating the saving}\label{sec:iteration}
+
+Let $d_0\ge8$ be the smallest power of two strictly greater than the maximum degree in Lemma~\ref{lem:restore}. Thus $d_0=O(B_0)$. Start at degree $d_0$ and take $r$ steps of~\eqref{eq:shrink}. Write $P,d$ for the current number of positions and degree. For now suppose $d\le D_0$. Split each wire nearly evenly among $D_0/d$ parallel slots. The degree becomes $D_0$. The normalization exactly compensates the equal split, and integer rounding adds at most $O_{D_0}(P^\beta)$ to the energy by the estimate following Lemma~\ref{lem:price}.
+
+\subsection{Restoring the degree}
+
+Absorb another $\log D_0$ index bits into each base name, keeping the number of positions unchanged. In a group of $D_0$ positions, make position $j$ responsible for all ends of number $j$. Leave the old local factors where they are.
+\begin{enumerate}
+\item For every base edge, bundle its $D_0$ wires between the two responsible positions. Order fields by the old index at the designated end, applying the known mask at the other end. This gives one external end per position. The sum of powers increases by at most a factor $D_0^{\beta-1}$.
+\item Within a group, position $i$ needs a connection to position $j$ of width $w_{ij}$ equal to the old width of its end $j$. Over all groups $\sum w_{ij}^\beta$ counts each old wire twice. Use Lemma~\ref{lem:restore} within each group. Pad the internal degrees to $d_0-1$ with empty edges. Since $D_0$ is even, the number of free ends is even. Pair them arbitrarily, allowing two ends at the same position.
+\end{enumerate}
+All inner edges have zero shift on the surviving index bits. External edges inherit the remaining shift. Apply the self-loop convention also to padding edges and after the last round. If both ends of a wire belong to the same position, sum its bits once among that position's private bits $y_v$ and leave an empty slot. This does not increase its bit budget or the shared width. A zero shift between distinct positions still gives a shared wire. The normalization changes from $(PD_0)^{\beta-1}$ to $(Pd_0)^{\beta-1}$. Thus the total effect of splitting and restoring is
+\begin{equation}\label{eq:refresh}
+ \mathcal E'\le C_*\mathcal E+O_{D_0}(P^\beta),\qquad
+ C_*=d_0^{\beta-1}(1+2K_0)=O_\beta(B_0^\beta).
+\end{equation}
+The power of $D_0$ cancels. Wire equalities may be replaced by their networks in any product, since for fixed boundary data their internal sums give exactly the equality factors.
+
+\subsection{Fixing the first length}
+
+Take the least integer $r\ge1$ with $C_*\rho^r\le1/4$. We have $r=O(\log(2B_0))$ with constants independent of $H_0$. With $d_{j+1}=8d_j^4$ the final degree satisfies
+\[
+            \log d_r=4^r(\log d_0+1)-1
+                \le (2B_0)^{K_1}
+\]
+for an absolute $K_1$ independent of $\chi$. Choose $\chi>0$ with $K_1\chi<1/2$. Take the absolute cutoff on $H_0$ large enough that $(2H_0^\chi)^{K_1}\le H_0$ and Lemma~\ref{lem:mix} applies at $w=D_0=L_0b$. This justifies the choices in Section~\ref{sec:long} and gives $\log d_r\le H_0\le\log D_0$, as required for restoration. Fix the graph and the list of allowed routes at this length.
+
+A round consists of $r$ grouping steps and one degree restoration. Since $8d_j^3=d_{j+1}/d_j$, it divides the number of positions by $\kappa=d_r/d_0\ge8$ and consumes $b_0=\log D_0+\log\kappa$ index bits. Write $P_i=P/\kappa^i$ for the number of positions after $i$ rounds, starting with the $P$ bundles in Lemma~\ref{lem:compression}.
+
+Equations~\eqref{eq:shrink} and~\eqref{eq:refresh} give $\mathcal E_{i+1}\le\mathcal E_i/4+cP_i^\beta$ for a fixed $c>0$. Adding $8cP_i^\beta$ to the energy absorbs this error. Indeed $8P_{i+1}^\beta\le P_i^\beta$, so
+\[
+   \mathcal E_{i+1}+8cP_{i+1}^\beta
+                \le \tfrac14(\mathcal E_i+8cP_i^\beta).
+\]
+Iterating and using $\mathcal E_0^{1/\beta}\le Pd_0W$ and $1<\beta<2$ gives
+\[
+ \sum_e w_e\le\mathcal E_s^{1/\beta}
+   \le 4^{-s/\beta}(\mathcal E_0+8cP^\beta)^{1/\beta}
+   \le C2^{-s}P(W+1).
+\]
+
+\subsection{From pair choices to local records}\label{sec:descriptions}
+
+We verify the three description bounds in Lemma~\ref{lem:compression}.
+
+\step{Layouts.}
+At degree $d$ there are $4m_*$ shifts and two placements. Since $8m_*=16d^2\le K_*$, the number of layouts is at most $\kappa^s$. For each layout record the graphs, masks, vectors $c_v$ and linear maps $T_v$ from~\eqref{eq:color}. The maps have a constant number of rows of length $O(\log Q)$. To order a bundle, enumerate the possible $\omega$'s and select the appropriate ordinals locally. All slot endpoints are fixed by the layout.
+
+\step{Choices and widths.}
+A grouping step from $P'$ positions to $P''=P'/K_*$ uses exactly $P''\binom d2\le P'-P''$ bits, one per new position and pair $i<j$. Keep the bit even if $\Psi=0$. Restoration preserves the number of positions, so the lengths sum to $M\le P-P_s$. The letters inside $\Phi$ and $\Psi$ are transmitted or summed locally.
+
+Test a proposed sequence one step at a time, assuming its earlier shifts and placements. Compare the rounded costs on the old widths to check the shift, then use this step's bits of $\lambda$ to compare stay and move. Apply the fixed tie rules. The true sequence passes every test. Any other sequence fails at its first disagreement, regardless of later scores. There are $O(s)$ comparisons per sequence. Integer powers determine $\floor{w^\beta}$ since $\beta$ is rational.
+
+\step{Local descriptions.}
+Within a round, degree, group size, number of route types and number of possible sources of a local field are bounded by constants. The maximum width grows by at most a constant factor plus a constant. Each old position moves as a whole. Cut wires contribute private bits at their old ends, and each realization in Lemmas~\ref{lem:pair} and~\ref{lem:restore} contributes at most a constant times one plus the maximum old width. Iterating gives at most $C^s$ original bundles and $C^s(W+1)$ bits per position, and $C^s$ short numbers of $O(s+\log(W+2))$ bits. The demand matrix fixes all route counts and the order of the bits. A repeated shift test needs only its multiplicity and shift, with no list of individual internal wires.
+
+At each step fix the pair and all position coordinates except the surviving index $u$. Its choices over all $u$ form one column of $\lambda$. Trace a summand or a final record backwards, including all alternatives whenever the source depends on local data. Each step has bounded branching. Along any path the XOR masks compose to a fixed mask $d$, so a choice at the end of the path is $\lambda_r(u\xor d)$. An original bundle needs only its common factor, low masks and possibly an external offset in the plan. The tree has $C^{O(s)}$ nodes. Its local instructions, masks and indices give the label in part~(3). The table can evaluate the tree directly, returning zero for undefined entries and capping each summand at the stated bound. This changes no score on a correct prefix.
+
+Every replacement preserved the sum for fixed boundary data. Leave the final shared bits as $z$ and perform all other sums independently within their final positions. This gives~\eqref{eq:compress} and proves Lemma~\ref{lem:compression}. The contradiction in Section~\ref{sec:budget} now excludes a later test of cost at most $LH^{1+\eta/2}$ for all sufficiently large $H$. Thus the exponent is $\eta/2$ if a first test exists and $\chi$ otherwise. Both choices are independent of $c$. This proves Lemma~\ref{lem:relation} by Proposition~\ref{prop:transfer}, and hence Theorem~\ref{th:main}.
+
+\appendix
+\section{Auxiliary circuit and permutation constructions}\label{app:tools}
+
+\subsection{Collecting marked records}
+
+\begin{lemma}\label{lem:compact}
+For a power of two $k\ge64$ and $w\ge\log k$, a circuit of $O(kw)$ gates takes $2k$ records of $w$ bits with flags and checks that at most $2^{-20}k$ are marked. If so, it places the marked records in $q=k/64$ slots with occupancy bits and zeroes in the empty slots. The placement is deterministic.
+\end{lemma}
+\begin{proof}
+Use a bipartite multigraph with $2k$ left vertices and $q$ right vertices. Each left vertex sends eight edges independently and uniformly to the right, with replacement. For $1\le s\le 2^{-20}k$ the probability that some $s$ left vertices have at most $5s$ neighbors is bounded by
+\begin{equation}\label{eq:expansion}
+ \binom{2k}s\binom q{5s}(5s/q)^{8s}
+        \le \left[2e^6(5k/q)^3(s/k)^2\right]^s .
+\end{equation}
+We used $\binom ab\le(ea/b)^b$, obtained from $(1+b/a)^a\le e^b$. The base in brackets is below $1/4$, even with $e$ replaced by 3. The sum over $s$ is below one. Fix a graph with the asserted expansion.
+
+First count the marks by a counter of $O(\log k)$ bits. Among any $s$ active left vertices within the bound, let $v$ be the number of neighbors and $u$ the number hit by just one active edge, including multiplicity. Since $8s\ge u+2(v-u)$ and $v>5s$, we have $u>2s$. Each right vertex reports whether exactly one active edge reaches it. Each active left vertex receiving a positive report reserves its first such edge in a fixed order and becomes inactive. A reserved right vertex can never be hit again by an active edge. At least one quarter of active vertices disappear per round since each receives at most eight reports.
+
+There are $O(\log k)$ rounds of $O(k)$ gates each. At each right vertex a counter saturating at two suffices, with total cost linear in the number of edges. Send the actual data only once at the end, using the reserved edges. The cost is $O(kw)$.
+\end{proof}
+
+\subsection{An error-correcting code for one word}
+
+\begin{lemma}\label{lem:code}
+There is a binary linear code from $w$ to $8w$ bits with minimum distance at least $\gamma w$, $\gamma=2^{-12}$, computable by $O(w)$ binary gates.
+\end{lemma}
+\begin{proof}
+First take a power of two $m$ and construct a code of length $4m$. If $\gamma m\le1$, append zeroes. Otherwise use~\eqref{eq:expansion} with $k=m$, $q=m/2$ and $s\le\gamma m$, retaining only $m$ left vertices. The base is again below $1/4$. XOR the incident input bits at each right vertex to get a linear map $A$ into $m/2$ bits. If $0<\wt(x)\le\gamma m$, a neighbor hit once shows $Ax\ne0$.
+
+Recursively encode $Ax$ as a string $y$ of $2m$ bits. For such an $x$ its relative weight $p$ is at least $\gamma/4$. Choose a linear map $J$ from $2m$ to $m$ bits. Each output independently XORs a constant number $d$ of terms, each term independently zero with probability $1/2$ and a uniform bit of $y$ otherwise. Its probability of a one is $(1-(1-p)^d)/2$. Fix $d$ so this is at least $1/4$ whenever $p\ge\gamma/4$.
+
+For a fixed such $x$, the probability of $\wt(Jy)\le\gamma m$ is at most
+\[
+                        2^{mH_2(\gamma)}(3/4)^{(1-\gamma)m}.
+\]
+Indeed $\sum_{j\le\gamma m}\binom mj\le 2^{mH_2(\gamma)}$ by expanding $(\gamma+1-\gamma)^m$ and bounding each weight $\gamma^j(1-\gamma)^{m-j}$ from below. There are also at most $2^{mH_2(\gamma)}$ relevant inputs. Since $2H_2(\gamma)+(1-\gamma)\log(3/4)<0$, a single map works for all of them.
+
+Return $(x,y,Jy)$. The first part suffices for high weight and the last part for small positive weight. The size satisfies $U(m)\le U(m/2)+O(m)$. For general $w$ pad to the next power of two $w\le m<2w$, then pad the output to $8w$. Linearity gives the claimed distance.
+\end{proof}
+
+\subsection{Permutations that distinguish the bit positions}
+
+\begin{lemma}\label{lem:mix}
+For every sufficiently large $w$ there are 48 permutations $\tau$ of $[w]$ with the following properties:
+\begin{enumerate}
+\item for $A\subseteq[w]$ with $|A|\le w/2$, $\sum_\tau |\tau(A)\setminus A|\ge |A|/10$,
+\item for every permutation $\phi$ of $[w]$, $\sum_\tau\dist(\phi\tau,\tau\phi)\ge \dist(\phi,\id)/24$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+Choose the 48 permutations independently and uniformly. Failure of the first condition for a set of size $s$ requires each permutation to keep at least $9s/10$ of its points inside. Choose the exceptions and reveal the remaining images without replacement. For one permutation the probability is at most $2^{H_2(1/10)s}(s/w)^{9s/10}$. A union bound gives
+\[
+ \sum_{1\le s\le w/2}
+ \left[e(w/s)\left(2^{H_2(1/10)}(s/w)^{9/10}\right)^{48}\right]^s=o(1).
+\]
+The base is below $1/4$ for $w/s\ge2$ and tends to zero for each fixed $s$. First bound the tail by a geometric series.
+
+For the other condition take a permutation $\phi$ moving $a>0$ points. In each nontrivial cycle of length $l$ choose $\floor{l/2}$ disjoint pairs $(i,\phi(i))$. This gives at least $a/3$ pairs. If $\dist(\phi\tau,\tau\phi)<a/24$, at least $\ceil{a/4}$ chosen pairs must satisfy $\tau(\phi(i))=\phi(\tau(i))$. There are at most $2^a$ choices for this subcollection. Reveal those pairs one at a time. After revealing the first image, the second is prescribed, with conditional probability at most $3/w$ for large $w$, as at most $2\ceil{a/4}$ points are exposed. There are at most $w^a$ choices of $\phi$ moving $a$ points. The probability of failure is at most
+\[
+                    \sum_{a=2}^w w^a\left(2^a(3/w)^{a/4}\right)^{48}=o(1).
+\]
+Both conditions therefore hold simultaneously for some list.
+\end{proof}
+
+\Needspace{10\baselineskip}
+\subsection{Shallow inner circuits for Corollary~\ref{cor:depth}}\label{app:depth}
+
+The depth scale $n-\log\log n+O(1)$ for arbitrary Boolean functions is classical~\cite{Gashkov}. Here the circuit must also meet the size threshold $a$ and read two lists using only one copy of their data. We save $\log\log n$ levels by selecting a whole class of rows at once. Within that class a single address literal can encode an arbitrary column of data.
+
+\step{A multiplexer.}
+Given $q$ address bits and $2^q$ data bits, return the addressed bit at depth at most $q+4$. We use alternating expansions as in McColl and Paterson~\cite{MP}. For $q<16$ OR the $2^q$ terms, each an AND of at most 16 literals. This takes depth at most $q+4$ since binary gates absorb input signs.
+
+Induct on $q$. Split the address into consecutive blocks of lengths $b_1,\ldots,b_s$. With $r\ge32$ bits left take $\ceil{r/2}$ and repeat on the remainder. Split the final $16\le r<32$ bits into blocks of lengths $r-7,4,3$. This ending lets the bottom terms fit in two binary levels.
+
+First suppose every block is nonzero. Expand on the blocks in order, alternating OR and AND. At an OR level take the OR over patterns $u$ of
+\[
+     [\text{block}=u]\land\text{answer below }u .
+\]
+At an AND level take the AND of $[\text{block}\ne u]\lor\text{answer below }u$. The last answers are the data bits. At every level after the first omit pattern zero and use its place for the test from the preceding level. This works because the next operation is precisely the one joining that test to the answer.
+
+Each level thus costs $b_i$ binary levels. At the bottom an address test and a data bit use four literals, costing two more levels. The test from level $i<s$ must be ready at the inputs of level $i+1$. If $r$ bits follow those two blocks, it has $r+2$ levels available. For $r=0,3,7$ we have $b_i\le4,24,32$, respectively. Otherwise $r\ge16$ and $b_i\le2r+2$. Thus $b_i\le2^{r+2}$ throughout. Gate the depth-$(q+2)$ answer by the condition that all blocks are nonzero, available in parallel at depth at most $2\ceil{\log q}\le q$.
+
+For each block $i$ also take the AND of its zero test with a recursive multiplexer on the other $q-b_i$ bits, fixing that block to zero. Several such terms may be enabled, in which case they return the same bit. OR these terms in order of decreasing block length, then OR with the first answer. The last two lengths are $4,3$ and every earlier block is at least as long as all later blocks together. In increasing order the $j$th length is therefore at least $j+2$, counting from one. Its term has depth at most $q-b_i+5$ and traverses at most $j+1$ further gates. This proves the $q+4$ bound.
+
+\step{Row classes.}
+Keep $h,k,w,T,F,M$ from~\eqref{eq:shape}. Put
+\[
+        d=\floor{\log\log n}-1,\qquad g=2^d,\qquad p=k/g,\qquad \ell=n-h.
+\]
+Write the $h$ row bits as $(z,u)$ with $|z|=d$. Index $2^{g-1}\le\sqrt n$ of the bits of $u$ by the Boolean functions $\phi$ on $d$ bits with $\phi(0)=0$. Form a class name $s$ by replacing each indexed bit $u_\phi$ with $u_\phi\xor\phi(z)$, leaving the other bits unchanged. The change $(z,u)\leftrightarrow(z,s)$ is bijective. On class $s$ we have
+\[
+                            u_\phi=\phi(z)\xor s_\phi .
+\]
+Thus any $g$ bits indexed by $z$ are given by one of these address bits or its complement. The choice of $\phi$ costs $g-1$ description bits and the sign costs one.
+
+Regard each list as $p$ words of $gw$ bits indexed by $s$. Require that word $s$ in $x$ equal word $\pi(s)$ in $y$, preserving $z$. This induces a single permutation of the original $k$ rows, the same in every column. For a stored class $s$ in $y$, its column is read on class $s$ in the first list and on class $\pi^{-1}(s)$ in the second. Both reads use the same $\phi$, with possibly different signs. Thus $g+1$ bits describe both reads. A column of the filler needs just $g$ bits.
+
+\step{Column groups.}
+Set $v=n-4\ceil{\log n}$, $L=\floor{v/g}$, $L'=\floor{v/(g+1)}$ and $t=\ceil{\log L}$. Partition the $w$ columns of $y$ into consecutive groups of $L'$ columns and the filler into groups of $L$ columns, shortening the last groups and padding the last partial column with zeroes. The number of groups is
+\[
+          B=\ceil{w/L'}+\ceil{F/(kL)}=O(Mg/(kn))
+\]
+for large $n$, since $M/k\ge w\ge n/(2\lambda)$ and $L,L'\sim n/g$.
+
+For each group precompute the output for every description, padded to $v$ bits, shared across all classes. Each occurrence occupies an interval of at most $L$ columns. In it the low $t$ bits of the physical column $j$ distinguish all positions. Use them to multiplex the indicated signed literals, setting unused entries to zero. Gate the result by interval membership and OR the two occurrences for a list group. The interval tests on $\ell=O(\log n)$ bits have depth $O(\log\ell)$ by testing every possible first differing bit in parallel. Each output therefore has depth at most $t+6$. Unfolding it into a binary tree bounds the total precomputation cost by
+\[
+                       O(B2^v2^t)=O(N/n^2).
+\]
+
+For each class OR one output per group. In parallel compute the indicators $R_s$ of the class names. For the indexed bits first compute all $\phi(z)$ by disjunctive normal form and apply the XORs. Form all indicators on these bits separately from the other bits by the balanced split of Lemma~\ref{lem:tables}, then AND the two parts. This costs $O(p)$ gates at depth at most $\ceil{\log n}+3$, since the indexed part needs at most $(\log n)/2+O(\log\log n)$ levels. With $X=[w\le j<2w]$ use the selector
+\[
+                 (\neg X\land R_s)\lor(X\land R_{\pi^{-1}(s)}).
+\]
+AND each selector with its class output and OR over classes. Put $\nu=\ceil{\log B}$. Since $2^{t+\nu}\ge LB\ge w$, the selectors are ready by depth $t+\nu+6$ alongside the class outputs.
+
+The cost is at most
+\[
+\begin{aligned}
+ pB+O(p+N/n^2)
+ &\le \frac{(1+1/g)T+F}{v-g-1}+O(p+N/n^2)\\
+ &\le M/n+O\big(mN/(n\log n)+N\log n/n^2\big)\le a .
+\end{aligned}
+\]
+Only the repeated list pays for the extra sign. Since $T\le mN$ and $M\le(c-3\lambda m)N$, the first error fits for sufficiently large $\log n$ and the second for sufficiently large $B_*$.
+
+The same gate budget bounds the depth. We have $pB\le a$, $gL\le n$ and $\log n<4g$. The last AND and OR tree bring the depth to at most $D'=t+\nu+7+h-d$, so
+\[
+              2^{D'}\log n < 2^7(2L)(2B)p(4g)\le 2^{11}cN .
+\]
+
+\step{Applying the sparse bound.}
+Regrouping is a fixed permutation of input bits and preserves $T$ and $|R_f^{\max}|$. For the counted filler use Lemma~\ref{lem:relation} with $p$ words of width $gw\ge K\log p$. Writing $\sigma_0$ for its exponent, we obtain
+\[
+                S+T=\Omega\big(p(\log p)^{1+\sigma_0}\big)
+                    =\Omega(mN n^{\sigma_0}/\log n).
+\]
+Since $T\le mN$, we may take $\sigma=\sigma_0/2$ in Theorem~\ref{th:main} and its corollaries.
+
+\step{How much depth is necessary?}
+Even with unlimited size, a depth bound $D'$ covering every required positive table must satisfy $D'\ge\floor{\log(cN/\log n)}$. Indeed, the identity permutation and varying $y,f$ give $2^M$ such tables, where $M\ge(c-3\lambda m)N-k-1>3cN/4$. Unfold each circuit into a complete binary tree of depth $D'$, padding with projections. Each leaf has $n+2$ possible labels and each internal node has 16. Thus
+\[
+  3cN/4<M\le 2^{D'}\log(16(n+2))\le \tfrac32\,2^{D'}\log n
+\]
+for large $n$. This gives $cN/\log n<2^{D'+1}$, leaving at most 11 levels between the two bounds.
+
+\Needspace{25\baselineskip}
+\section{Witness counts and randomized verifiers}\label{app:counts}
+
+A verifier is a single binary circuit with $G$ gates, the $N$ table bits and any finite number of witness bits. Write $A(X)$ for its number of accepting witnesses. Use the thresholds and the range of $c$ of Theorem~\ref{th:main}, including $mn\ge B_*\log n$. Call the tables with $C(X)\le a$ positive and those with $C(X)>b$ negative. All counts on intermediate tables are unrestricted.
+
+\begin{theorem}[Separating accepting counts]\label{th:counts}
+The following bounds hold uniformly in $c$.
+\begin{enumerate}
+\item There is an absolute $\sigma_1>0$ such that for all large $n$, if the sets of counts on positive and negative tables are disjoint and their union has size $d$, then
+\[
+                 d(G+1)=\Omega(mN n^{\sigma_1}).
+\]
+\item For each fixed prime $p$ there is a $\sigma_p>0$ such that for all large $n$, if the two sets of residues modulo $p^r$ are disjoint for an integer $r\ge1$ that may depend on $n$, then
+\[
+                p^r(G+1)=\Omega_p(mN n^{\sigma_p}).
+\]
+\end{enumerate}
+\end{theorem}
+
+\step{Unbounded multiplicities.}
+If negative tables have no witnesses, the first bound charges just one more than the number of distinct positive multiplicities. The second bound with $p=3$ and $r=1$ allows every positive multiplicity to be a power of two. Both the exponent and the number of its possible values may be unbounded. This case need not satisfy Corollary~\ref{cor:witness} with any fixed $r$.
+
+\step{Randomized circuits.}
+For one circuit with independent fair random bits, the accepting counts equal the acceptance probabilities times a common power of two. Thus a strict probability gap and $d$ distinct probabilities on the required tables give the first bound, even for a gap tending to zero. At fixed $c$ and bounded $d$ this is superlinear.
+
+Bounded error alone allows exponentially many probabilities. Given a deterministic solver, return its answer with probability $3/4$. Otherwise accept if a uniform $N$-bit integer is smaller than the input table viewed as an integer. This costs $O(N)$ extra gates and distinguishes every table within each required class by its acceptance probability. Also, a distribution over arbitrary circuit descriptions need not come with a single verifier of comparable size. The general randomized problem remains open.
+
+\subsection{The common restriction}
+
+Fix a filler $f$ as in Section~\ref{sec:restrict} and put $R_*=R_f^{\max}$. Under either hypothesis a positive and a negative table cannot have the same count. Starting with the all-zero positive table, vary all bits unread by the verifier. These tables have the same witness count as the all-zero positive table, so they cannot be negative and still have cost at most $b$. With $q$ read table bits, Lemma~\ref{lem:tables} gives
+\[
+  N-q\le nb+6b+2n,\qquad 2G+1\ge q\ge N-nb-6b-2n\ge (1-3\lambda)mN .
+\]
+The last inequality uses $1-c\ge m$ and $6b+2n\le2\lambda mN$. In particular both required classes are nonempty. The additive one in $2G+1$ allows a direct output wire. At most $2G+1$ witness bits are read. Delete the $u$ unread ones, leaving $s\le2G+1$ bits and counts $A'=A/2^u$. Division preserves disjointness and the number of distinct counts. In the residue case we will apply the target function on residues modulo $p^r$ to $2^u A'\bmod p^r$.
+
+Use the networks of Section~\ref{sec:simulation} over $\mathbb F_p$. Sum the product of factors over private bit assignments. An unused private bit now contributes $2$, so all padding must be fixed. Charge each gate, private input and scalar factor. A unary factor supplies one or a prescribed scalar according to its bit. All wires still carry bits. We construct a weighted test $W_f$ on the restricted table with
+\begin{equation}\label{eq:weighted-support}
+  W_f(x,y)=1\ \text{on permutation pairs},\qquad
+  W_f(x,y)=0\ \text{outside }R_* .
+\end{equation}
+The other values are immaterial. Both cases use the same sum over subsets.
+
+\subsection{One binomial basis for both cases}\label{app:interpolate}
+
+Use $e=d$ for distinct counts and $e=p^r$ for residues. In either case we seek weights $c_j\in\mathbb F_p$ giving
+\[
+                        W_f=\sum_{0\le j<e}c_j\binom{A'}j .
+\]
+
+\step{Distinct counts.}
+Let $Y,Z$ be the sets of reduced counts on positive and negative tables. Since they are disjoint,
+\[
+     \Delta=\prod_{y\in Y,\ z\in Z}|y-z|>0,\qquad
+     \log\Delta\le s\,|Y|\,|Z|.
+\]
+Choose a prime $p\nmid\Delta$. Give the $d$ counts targets one on $Y$ and zero on $Z$. Equal residues have equal targets. Interpolate recursively in $\mathbb F_p$, starting with zero for the empty list. Remove the first pair $(a,b)$ of residue and target. On the remaining pairs $(x,y)$ interpolate $Q$ with targets $(y-b)/(x-a)$ for $x\ne a$ and zero for $x=a$. These targets still agree at equal residues. Then $P(X)=b+(X-a)Q(X)$ fits the original list.
+
+For integers $t,j\ge0$,
+\[
+                 t\binom tj=j\binom tj+(j+1)\binom t{j+1}.
+\]
+Thus $Q(t)\mapsto b+(t-a)Q(t)$ takes a sum of $m$ binomial terms to one of $m+1$ terms, allowing zero coefficients. At $t=A'$ this gives the $d$ weights even for $d>p$.
+
+The degree can be large. If the two target classes occupy $s_1,s_2>0$ residues, the roots of $P-1$ and $P$ force degree at least $\max(s_1,s_2)$.
+
+\step{Residues.}
+For fixed $p$ let $L(i)$ be the target assigned to $2^u i\bmod e$, where $e=p^r$. Give unprescribed residues arbitrary values. In $\mathbb F_p$ we have $(1+t)^e=1+t^e$, so $\binom{A'}j=\binom{A'\bmod e}j$ for $j<e$. The matrix $(\binom ij)_{0\le i,j<e}$ is lower triangular with diagonal one. Forward substitution therefore gives the weights for $L$.
+
+\step{Common verifier.}
+As in Corollary~\ref{cor:witness}, guess a prefix of $j$ active slots among $e-1$ slots. Require their witnesses to be accepting and strictly increasing. All inactive witnesses are zero. Enforce all verifier gate equations also in inactive slots. The change of the prefix flag, including the two endpoints, selects a single weight $c_j$. Each size-$j$ subset of accepting witnesses has exactly one encoding, including the empty subset. This proves~\eqref{eq:weighted-support} at cost $O(e(G+1))$ with $e$ coefficient labels. In the first case only the values of the coefficients depend on $p$.
+
+\subsection{From weighted tests to exact routing}
+
+Choose the four lists in Lemma~\ref{lem:few} for the set $R_*$ and the specified alphabet. No circuit deciding all of $R_*$ is needed. The lists work for every weighting satisfying~\eqref{eq:weighted-support}, independently of $p$. Let $A_*$ be the product of the 600 call values for fixed data and supplied lists, using independent copies of $W_f$. Give each position in $J\setminus I$ weight $-1$. If $A_*\ne0$, all calls lie in $R_*$, so $|E|\le\theta k$ and~\eqref{eq:cancel} applies in $\mathbb F_p$. If $E$ is empty every call is a permutation pair and $A_*=1$. Thus multiplying the sum by $A_*$ gives $[E=\varnothing]$ on every branch.
+
+The partial matching has a unique witness when the selected equalities hold. Its left alphabet is valid on every branch. Separate private sums give the product at the next level.
+
+Consequently Proposition~\ref{prop:transfer} gives an exact weighted routing test at $H=h+O(\log h)$ of total cost $O(t(S+kw))$ with $2^H=tk/2$. Here $S=O(e(G+1))$, where $e=d$ in the first case and $e=p^r$ in the second. The topology and the list of coefficient labels at each node are independent of the particular avoiding prime.
+
+\subsection{The signed two-wire identity}
+
+Write $s(x,S)=(-1)^{|\{u\in S:u<x\}|}$. In the proof of Lemma~\ref{lem:pair}, replace the identity for one block by
+\[
+      [x=z][S=T]=s(x,S)s(z,T)P+s(z,S)s(x,T)Q .
+\]
+For $x=z$ each surviving sign is a square. For $x\ne z$ both indicators vanish unless $S=U\cup\{x\}$ and $T=U\cup\{z\}$ with $x,z\notin U$. In that case the sum of ranks in the insertion term exceeds the sum in the deletion term by $[x<z]+[z<x]=1$. The two terms cancel over any commutative ring.
+
+For a cheap deletion in the stay placement the two groups know $(x,S)$ and $(z,T)$. For a cheap insertion in the move placement they know $(z,S)$ and $(x,T)$. Thus each sign is local. For a block sent in full, or evaluated in one group, all its arguments are available there. The split by the number of deletion terms and the zero padding are unchanged. The two placements evaluate the same signed term and their integer width costs determine the choice. No sign requires a transmitted bit.
+
+The color counts, power costs, load balancing, integer route counts, local indices and bit budgets use no field operations. The routing subtests at the first length realize exact equalities after their internal sums. Distinct uses have disjoint internal bits. Thus all substitutions preserve the value on each boundary assignment when both lengths use a common field.
+
+\subsection{One field for both lengths}\label{app:prime}
+
+Apply the two-length argument of Section~\ref{sec:long} separately to the two cases, keeping $p$ fixed in the residue case. For any fixed $\nu>0$,
+\[
+ e(G+1)\le mN n^\nu
+ \quad\Longrightarrow\quad
+ e=O(n^\nu),\qquad \text{routing cost}=O(LH^{1+\nu}).
+\]
+Indeed $G+1=\Omega(mN)$ by the read bound, $mN=O(kn)$, $H\sim h\sim n$ and $tk=2L$.
+
+First take $\nu=\chi/2$. If no such verifier exists above a sufficiently large cutoff, the claimed bound follows. Otherwise fix one. Its weighted routing test meets the first budget in~\eqref{eq:small}. Fix its layout, coefficient labels and lists. They determine $\eta>0$ before we choose a later prime. Now take $\nu=\eta/4$. At any sufficiently large later length a verifier meeting this bound would give a weighted test of cost at most $LH^{1+\eta/2}$. We show that both tests can use the same field.
+
+In the distinct-count case choose a prime avoiding $\Delta_0\Delta$ at each later length. For large $H$ the fixed first contribution $s_0|Y_0||Z_0|$ is at most $2^H$. Since $H=n+O(\log n)$ uniformly,
+\[
+ s|Y||Z|\le(2G+1)e^2\le 2^{n+o(n)}\le 2^{\floor{3H/2}} .
+\]
+Thus $\log(\Delta_0\Delta)\le 2^{2H}$ and we can take $p\le 2^{4H+5}$. Only the threshold for $H$ depends on $H_0$ in this estimate.
+
+Indeed, if $1\le \Delta_*\le2^{2^a}$ for an integer $a\ge0$, put $l=2^{2a+4}$. If all primes up to $2l$ divide $\Delta_*$, the central binomial coefficient $\binom{2l}l$ divides $\Delta_*^{2a+5}$. For each prime $q$ the exponent in the coefficient is at most $\floor{\log_q(2l)}$, since each power of $q$ contributes at most one in the difference of the factorial valuations. Yet
+\[
+       \binom{2l}l\ge4^l/(2l+1)>2^l,\qquad
+       \Delta_*^{2a+5}\le2^{2^a(2a+5)}<2^l .
+\]
+Apply this with $a=2H$ and recompute the coefficient values at both lengths in the resulting field. In the residue case the fixed field works throughout.
+
+\subsection{A single program}
+
+Reserve at least $8H$ bits per machine word, increasing the original absolute constant if necessary and rounding up to a power of two. This choice can precede $H_0$. It suffices for the modulus and all residues at large $H$. A local rule refers to a coefficient by a short index. There are $O(e+e_0+1)$ labels including the two signs, so each index takes $O(\log H)$ bits. The builder of the common lookup table knows the dictionary. Even stored explicitly, it takes $O((e+e_0+1)H)$ bits. The requests and streams contain no copies of the residues. The table still has $\floor{H/2}$-bit addresses and a single word per answer.
+
+For each terminal interval the table returns the canonical residue $0\le v<p$ of the local product after the private sums. The program guesses a fresh full word and continues exactly when its value is less than $v$. This leaves precisely $v$ paths. Successive choices multiply the counts. Require zero padding as before. After summing over the other guesses, the path count modulo $p$ equals the compressed network value. The comparison costs a constant number of instructions per leaf, so~\eqref{eq:time} still holds without an extra factor of $e$ or $U$ per leaf.
+
+The circuit recording a branch checks the very same comparisons. Give each unused guessed bit its prescribed value. For each accepting program path the sorted record contributes one after the exact routing subtests have been summed. The extra path contributes one more. Writing $G_{\rm net}$ for the network and $\pi_A$ for the path count, on the prepared description we obtain
+\[
+ G_{\rm net}(D_G)=1+\pi_A(D_G),\qquad
+ \pi_A(D_G)=G_{\rm net}(D_G)\quad\text{in }\mathbb F_p .
+\]
+This contradicts $0\ne1$. Thus the second case of the two-length argument gives exponent $\eta/4$, completing the proof of Theorem~\ref{th:counts}.
+
+\clearpage
+\section{One matrix, several minimization problems}\label{app:matrix}
+
+\begin{corollary}[Matrix problems]\label{cor:matrix}
+Use $a,b,\lambda$ from Theorem~\ref{th:main} at $c=1/2$. Put
+\[
+  r=\ceil{\log n},\qquad Q=2^r,\qquad
+  p=2^{n-275-r}=\frac{\lambda N}{8Q},\qquad d=N/p=2^{275}Q .
+\]
+The outer circuit receives the $N$ entries of a binary $p\times d$ matrix $A$. We may promise that the rows are distinct and each has weight $d/2$, the column supports are pairwise incomparable, and the bipartite graph has a matching covering all $d$ columns.
+
+For $i\in[p]$, $j\in[d]$, $u\in\{0,1\}^p$ and $z\in\{0,1\}^d$, let $\mathcal C(A)$ contain the minimum gate count for each task and each indicated basis separately. Addresses are binary. Outputs of a single circuit may share gates. Constants and fan-out are free.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Inner task & Basis\\
+\midrule
+Read $g_A(i,j)=A_{ij}$ or output row $i$ on input $i$ & $\B$\\
+Output $\big(\bigwedge_{j:A_{ij}=1}z_j\big)_{i<p}$ & AND or $\B$\\
+Compute $f_A(u,z)=\bigvee_{i,j:A_{ij}=1}(u_i\land z_j)$ & $\{\land,\lor\}$ or $\B$\\
+Output $Az$ over $\F$ & XOR or $\B$\\
+Compute $u^\top Az$ over $\F$ & $\B$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Accepting when $\max\mathcal C(A)\le a$ and rejecting when $\min\mathcal C(A)>b$ requires $\Omega(Nn^\sigma)$ gates. This holds for each task separately and for every exact threshold between $a$ and $b$. All the graphs have $N/2$ edges and minimum vertex cover size $d$.
+\end{corollary}
+
+\begin{proof}
+\emph{Counting.} Each $s\in\mathcal C(A)$ gives $C(g_A)\le s+8(p+d)$. For row access select output $j$. For the graph and bilinear forms use unit vectors $e_i,e_j$. For $Az$ use $e_j$ and select output $i$. For the conjunctions use $\neg e_j$ and negate output $i$. For $\ell$ addresses a binary prefix tree makes the indicators in $2\ell-2$ gates. Selection takes $2\ell-1$ more, leaving room for negations.
+
+Set $k'=p/2=2^{h'}$, $w'=(1-3\lambda)d$ and $T'=k'w'=(1-3\lambda)N/2$. Then $h'=n-O(\log n)$, $Kh'\le w'=O(h')$ and $np\le\lambda N/8$. Put $s_*=b+8(p+d)=O(N/n)$. By Lemma~\ref{lem:tables} the log of the number of matrices with $\min\mathcal C(A)\le b$ is at most
+\[
+    ns_*+6s_*+2n
+      \le (1+3\lambda)N/2+o(N)\le (1+\eps)T',
+        \qquad \eps=256\lambda .
+\]
+
+\step{Balancing a word.}
+Take two lists $x,y$ of $k'$ words of even length $w'$. Following Knuth~\cite{Knuth}, flip a prefix of each word. With symbols $+1,-1$ for one and zero, seek a prefix whose sum is half the total, using the empty prefix for total zero. Append its length, replacing each of the $\log d$ bits $b'$ by $(1-b',b')$. The code is injective, of length $w''=w'+2\log d$ and weight $w''/2$.
+
+To stay within $O(d)$ gates, pad the increments with zeroes to length $d$ and compute sums in a binary tree. Descend with a nonzero target between zero and the current sum. If the target lies between zero and the left sum, inclusive, go left. Otherwise subtract the left sum and go right. The target stays nonzero and between the new endpoints. At a leaf it equals the increment, so the leaf is unpadded and ends the desired prefix. A node of height $j$ needs $O(j+1)$ gates for sums, comparisons, the target and an activity flag. Summing over levels costs $O(d)$. OR the right-turn flags at each level to recover the leaf index and add one on an active descent. A reverse scan of the leaf flags marks the prefix.
+
+\newpage
+\step{Placing the codes.}
+Assign one row per code, first $y$ and then $x$. Replace the first $d$ rows by cyclic intervals of $d/2$ ones starting at the diagonal. In every other row leave columns $0,d/2$ zero and use the remaining columns in a fixed order for
+\begin{itemize}
+\item the code and the row index in $2\log p$ paired bits,
+\item a pair $(b',1-b')$ carrying one displaced bit, with $b'=0$ in unused pairs,
+\item a fixed vector of weight $L/2+1$ on $L=d-w''-2\log p-4=24Q-2n-4$ bits.
+\end{itemize}
+Here $L$ is even and positive. The $dw''$ displaced bits fit in distinct ordinary rows since $dw''=\poly(n)=o(p)$. All rows have weight $d/2$. Indices distinguish ordinary rows. Each special row has exactly one of the two reserved columns. On the special rows the columns give distinct cyclic intervals of the same size, proving incomparability. The diagonal matching and the cover by all columns certify the cover size. The placement is injective and costs $O(pd)$ gates including balancing.
+
+\step{Synthesis when $x_i=y_{\pi(i)}$.}
+The codes satisfy the same permutation. First synthesize the ordinary rows as if no bits were displaced. The exceptional $d+dw''$ rows can be constructed separately in $\poly(n)$ gates. For row access, compare the input index with their addresses and substitute the correct row on a match.
+
+For conjunctions, split the $w''$ code variables into groups of $v=n-4r$ with a possibly shorter last group. Form all subset products in each group at cost $O(\ceil{w''/v}2^v)=o(p)$. Combining one product per group for each code in $y$ costs
+\[
+       k'(\ceil{w''/v}-1)\le k'w''/v=T'/n+o(p).
+\]
+Reuse the outputs for $x$. Form the common fixed product, including the one selected variable in the default pair $(0,1)$. Starting with it, a prefix tree for the paired row indices costs $2p-2$ gates. One more AND per row joins the two parts. Each product joins disjoint variable sets. Thus replacing AND by XOR or OR and the empty product by zero gives $Az$ or the row disjunctions at the same cost. Multiplying by $u_i$ and combining the results takes at most $2p-1$ more gates for either scalar output.
+
+For row access use $\pi$ only in the second half. Lemma~\ref{lem:tables} gives the address map in $k'+o(p)$ gates and the $w''$ columns of the coded $y$ in $k'w''/h'+O(k'w''\log h'/(h')^2)=T'/n+o(p)$ gates. Row indices, corrections and selecting a single bit cost $\poly(n)$.
+
+All costs are at most $T'/n+5p+o(p)\le a$, since $N/(2n)-T'/n\ge12p$. The outer circuit must therefore accept every permutation pair. Each accepted pair gives a distinct matrix with $\min\mathcal C(A)\le b$, so at most $2^{(1+\eps)T'}$ pairs are accepted. Lemma~\ref{lem:relation} gives $S+O(N)+T'=\Omega(k'(h')^{1+\sigma})$ for outer size $S$. Since $k'=\Theta(N/n)$, this proves the bound.
+\end{proof}
+
+Even without repetition, grouping all $d$ variables gives $f_A$ in $pd/v+2p+o(p)=O(p)$ gates. The coefficient $d/v$ is at least $2^{275}$. The term $pd/v\sim N/n$ alone is nearly twice the upper threshold $b$.
+
+\clearpage
+\section{Verification and use of AI}\label{app:checks}
+
+\step{Lean verification.}
+The \href{https://github.com/aristk/mcsp/blob/main/superlinear/lean/README.md}{Lean~4.37.1 proof guide} at \href{https://github.com/aristk/mcsp}{\texttt{github.com/aristk/mcsp}} gives the audit commands. The following declarations are in the namespace \texttt{SuperlinearMcsp}.
+\par\smallskip
+\begingroup
+\small
+\newcommand{\leanfile}[2]{\href{https://github.com/aristk/mcsp/blob/main/superlinear/lean/SuperlinearMcsp/#1.lean}{\texttt{#2}}}
+\noindent\begin{tabular}{@{}l@{\qquad}l@{}}
+Theorem~\ref{th:main} & \leanfile{Main}{Main.theorem1, Main.exact\_half, Main.mcsp}\\
+Lemma~\ref{lem:relation} & \leanfile{Main}{Main.lemma2}\\
+Corollary~\ref{cor:depth} & \leanfile{Corollary4}{Main.corollary4\_lists}\\
+Corollary~\ref{cor:witness} & \leanfile{Corollary5}{Main.corollary5, Main.corollary5\_lists}\\
+Hamming error & \leanfile{HammingTransfer}{Main.hamming}\\
+Appendix~\ref{app:depth} & \leanfile{DepthOptimal}{Main.depth\_family, Main.depth\_optimal}
+\end{tabular}\par
+\endgroup
+\smallskip\noindent
+Lean also covers individual steps of Appendix~\ref{app:counts}. Appendix~\ref{app:matrix} has a paper proof.
+
+\step{Proof files.}
+The \href{https://github.com/aristk/mcsp/tree/main/superlinear/lean}{\texttt{superlinear/lean}} directory contains \texttt{Audit.lean} for the axiom audit and \texttt{ShortProofs.lean} for alternative proofs in Sections~11 and~13. The SHA-256 digests of the two manifests start with \texttt{88762df822f13b0d} for \href{https://github.com/aristk/mcsp/blob/main/superlinear/SHA256SUMS}{\texttt{superlinear/SHA256SUMS}} and \texttt{8a7c89816c525012} for its dependency \href{https://github.com/aristk/mcsp/blob/main/dense/SHA256SUMS}{\texttt{dense/SHA256SUMS}}.
+
+\step{Finite checks.}
+The five scripts in \href{https://github.com/aristk/mcsp/blob/main/superlinear/README.md#scope-of-the-finite-checks}{\texttt{superlinear/checks/}} test examples using only the Python~3.10+ standard library with assertions enabled. No proof uses their outputs.
+
+\step{Use of AI.}
+The author used OpenAI Codex to help develop and check proofs, edit the manuscript, write and run the Python checks in \texttt{superlinear/checks/} and develop the partial Lean~4 formalization in \texttt{superlinear/lean/}. Google Gemini assisted with independent proof review, exposition edits and manuscript checks. The author reviewed all arguments and takes responsibility for the paper.
+
+\begingroup
+\fontsize{9.5pt}{11.4pt}\selectfont
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\begin{thebibliography}{99}
+\setlength{\itemsep}{0pt}
+\setlength{\parsep}{0pt}
+\raggedright
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+
+\bibitem{Batcher}
+K. E. Batcher.
+\href{https://doi.org/10.1145/1468075.1468121}{Sorting networks and their applications}.
+\emph{AFIPS Spring Joint Comput. Conf.} 32, \mbox{307--314, 1968}.
+
+\bibitem{BCHKS}
+M. Bellare, D. Coppersmith, J. H{\aa}stad, M. Kiwi and M. Sudan.
+\href{https://doi.org/10.1109/18.556674}{Linearity testing in characteristic two}.
+\emph{IEEE Trans. Inform. Theory} 42(6), 1781--1795, 1996.
+
+\bibitem{BLR}
+M. Blum, M. Luby and R. Rubinfeld.
+\href{https://doi.org/10.1016/0022-0000(93)90044-W}{Self-testing/correcting with applications to numerical problems}.
+\emph{J. Comput. System Sci.} 47(3), 549--595, 1993.
+
+\bibitem{Chukhin}
+N. Chukhin.
+\href{https://buyolitsez.github.io/publications/superlinear-circuit-lower-bound-simplified.pdf}{A superlinear circuit lower bound simplified}.
+Working draft, 16 pp., accessed 31~December~2026.
+
+\bibitem{Gashkov}
+S. B. Gashkov.
+On the depth of Boolean functions.
+\emph{Problemy Kibernetiki} 34, 265--268, 1978 (in Russian).
+
+\bibitem{KC}
+V. Kabanets and J.-Y. Cai.
+\href{https://doi.org/10.1145/335305.335314}{Circuit minimization problem}.
+\emph{STOC}, 73--79, 2000.
+
+\bibitem{KavDense}
+J. W. E. Kavanagh.
+\href{https://doi.org/10.83249/mtvv-4e94}{Randomized circuit lower bounds for dense MCSP}.
+alphaXiv, v1.0.0, 2026.
+
+\bibitem{Knuth}
+D. E. Knuth.
+\href{https://doi.org/10.1109/TIT.1986.1057136}{Efficient balanced codes}.
+\emph{IEEE Trans. Inform. Theory} 32(1), 51--53, 1986.
+
+\bibitem{Dense}
+A. Kojevnikov.
+\href{https://doi.org/10.5281/zenodo.25768906}{Affine decision trees, pseudorandomness and randomized circuit lower bounds for MCSP}.
+Zenodo v0.1.0, \href{https://hexagonmath.org/2612.11582v1}{Hexagon 2612.11582v1}, 2026.
+
+\bibitem{Lupanov}
+O. B. Lupanov.
+\href{https://radiophysics.unn.ru/issues/1958/1/120}{On a method of circuit synthesis}.
+\emph{Izv. Vyssh. Uchebn. Zaved. Radiofiz.} 1(1), \mbox{120--140, 1958} (in Russian).
+
+\bibitem{MP}
+W. F. McColl and M. S. Paterson.
+\href{https://doi.org/10.1137/0206026}{The depth of all Boolean functions}.
+\emph{SIAM J. Comput.} 6(2), 373--380, 1977.
+
+\bibitem{Ham}
+OpenAI.
+\href{https://github.com/openai/math/blob/92b516ef8e2abf66c3db7aa31438d3010bc7956f/preprints/Circuit-lower-bounds-for-Hamiltonian-cycle-and-the-permanent-November-24-2026/paper.pdf}{Circuit lower bounds for Hamiltonian cycle and the permanent}.
+24~November~2026.
+
+\bibitem{Shannon}
+C. E. Shannon.
+\href{https://doi.org/10.1002/j.1538-7305.1949.tb03624.x}{The synthesis of two-terminal switching circuits}.
+\emph{Bell Syst. Tech. J.} 28(1), \mbox{59--98, 1949}.
+
+\bibitem{Williams}
+R. Williams.
+\href{https://people.csail.mit.edu/rrw/ai-findings/superlinear-circuits-simpler.pdf}{A simpler superlinear circuit lower bound for linear space}.
+13~December~2026.
+\end{thebibliography}
+\endgroup
+
+\end{document}
